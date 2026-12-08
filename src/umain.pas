@@ -391,7 +391,6 @@ type
     procedure FormWindowStateChange(Sender: TObject);
     procedure HelpAboutExecute(Sender: TObject);
     procedure actLowerCaseExecute(Sender: TObject);
-    procedure ImgListInitialize(Sender: TObject);
     procedure lvFindResultsDblClick(Sender: TObject);
     procedure lvFindResultsDrawText(Sender: TBaseVirtualTree; TargetCanvas: TCanvas; Node: PVirtualNode;
       Column: TColumnIndex; const CellText: string; const CellRect: TRect; var DefaultDraw: boolean);
@@ -1576,15 +1575,6 @@ begin
   Ed := EditorFactory.CurrentEditor;
   Ed.TextOperation(@LowerCase);
 
-end;
-
-procedure TfMain.ImgListInitialize(Sender: TObject);
-begin
-  with (Sender as TFontImageList) do
-  begin
-    FontSource := fsrcResource;
-    FontName   := 'OVOFONT';
-  end;
 end;
 
 procedure TfMain.lvFindResultsDblClick(Sender: TObject);

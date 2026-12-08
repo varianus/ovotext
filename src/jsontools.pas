@@ -335,9 +335,13 @@ begin
       if C^ = '\' then
       begin
         Inc(C);
-        if C^ = '"' then
-          Inc(C)
-        else if C^ = 'u' then
+        if C^ < ' ' then
+        begin
+          T.Tail := C;
+          T.Kind := tkError;
+          Exit(False);
+        end;
+        if C^ = 'u' then
           if not ((C[1] in Hex) and (C[2] in Hex) and (C[3] in Hex) and (C[4] in Hex)) then
           begin
             T.Tail := C;
@@ -1347,7 +1351,7 @@ end;
 function UnicodeToString(C: LongWord): string; inline;
 begin
   if C = 0 then
-    Result := ''
+    Result := #0
   else if C < $80 then
     Result := Chr(C)
   else if C < $800 then

@@ -30,7 +30,7 @@ uses
   Classes, SysUtils, Controls, Dialogs, ComCtrls, LCLProc, LCLType,
   Generics.Collections,
   SynEditTypes, SynEdit, SynGutter, SynGutterMarks, SynGutterLineNumber,
-  SynPluginMultiCaret, SynPluginSyncroEdit, SynEditKeyCmds, SynEditSearch,
+  SynPluginMultiCaret, SynPluginSyncroEdit, SynEditKeyCmds, SynEditSearch, SynEditMarks,
   SynEditMouseCmds, SynEditLines, SynEditWrappedView, Stringcostants, Forms, Graphics, Config, udmmain,
   uCheckFileChange, SynEditHighlighter, Clipbrd, LConvEncoding, LazStringUtils, LazUTF16, LazEditHighlighter,
   ReplaceDialog, SupportFuncs, JsonTools, LCLVersion, Comparer;
@@ -52,6 +52,7 @@ var
 
 type
   TTextOperation = function(const Param: string): string;
+  TTextOperationMethod = function(const Param: string): string of object;
 
 type
   TMatch = record
@@ -149,7 +150,8 @@ type
     procedure LoadFromFile(AFileName: TFileName);
     procedure Sort(Ascending: boolean = True);
     procedure CustomSort(f: TCompareString);
-    procedure TextOperation(Operation: TTextOperation; const Level: TTextOperationLevel = DefaultOperationLevel);
+    procedure TextOperation(Operation: TTextOperation; const Level: TTextOperationLevel = DefaultOperationLevel); overload;
+    procedure TextOperation(Operation: TTextOperationMethod; const Level: TTextOperationLevel = DefaultOperationLevel); overload;
     procedure PushPos;
     procedure PopPos;
     function Save: boolean;
@@ -183,6 +185,7 @@ type
     FWatcher: TFileWatcher;
     function GetCurrentEditor: TEditor;
     procedure LoadProject(FileName: TFileName);
+    procedure PlaceBookmark(Sender: TObject; var Mark: TSynEditMark);
     procedure SaveProject(FileName: TFileNAme);
     procedure SetOnBeforeClose(AValue: TOnBeforeClose);
     procedure SetOnNewEditor(AValue: TOnEditorEvent);
@@ -228,6 +231,7 @@ type
   end;
 
 implementation
+  uses umain;
 
 { TEditorTabSheet }
 
@@ -394,7 +398,7 @@ begin
   multicaret.DefaultColumnSelectMode := mcmCancelOnCaretMove;
 
   bm := TBitmap.Create;
-  dmMain.imgBookMark.GetBitmap(10, bm);
+  fMain.ImgList.GetBitmap(53, bm);
   SyncEdit := TSynPluginSyncroEdit.Create(self);
   SyncEdit.Editor := self;
   SyncEdit.GutterGlyph.Assign(bm);
@@ -808,6 +812,46 @@ begin
   end;
 end;
 
+procedure TEditor.TextOperation(Operation: TTextOperationMethod; const Level: TTextOperationLevel);
+var
+  i: integer;
+  tmpst: TStringList;
+begin
+
+  if (tomSelection in Level) and SelAvail then
+  begin
+    tmpst      := TStringList.Create;
+    tmpst.Text := SelText;
+    for i := 0 to tmpst.Count - 1 do
+      tmpst[i] := Operation(tmpst[i]);
+    SelText    := copy(tmpst.Text, 1, Length(tmpst.Text) - Length(LineEnding));
+  end
+  else
+  if (tomLines in Level) then
+  begin
+    BeginUpdate(True);
+    try
+      for i := 0 to Lines.Count - 1 do
+        SetLineText(i, Operation(Lines[i]));
+
+    finally
+      EndUpdate;
+    end;
+  end
+  else
+  begin
+    BeginUpdate(True);
+    try
+      //   for i := 0 to Lines.Count - 1 do
+      begin
+        SetText(Operation(Text));
+      end;
+    finally
+      EndUpdate;
+    end;
+  end;
+end;
+
 procedure TEditor.PushPos;
 begin
   fCaretPos := CaretXY;
@@ -982,6 +1026,10 @@ begin
     CloseEditor(TEditorTabSheet(APage).FEditor);
 end;
 
+procedure TEditorFactory.PlaceBookmark(Sender: TObject; var Mark: TSynEditMark);
+begin
+  Mark.ImageIndex := Mark.BookmarkNumber +43;
+end;
 
 
 function TEditorFactory.AddEditor(FileName: TFilename = ''): TEditor;
@@ -1048,7 +1096,8 @@ begin
   Result.Color := DefaultAttr.Background;
 
   Result.Options := Result.Options + [eoHideRightMargin];
-  Result.BookMarkOptions.BookmarkImages := dmMain.imgBookMark;
+  Result.BookMarkOptions.BookmarkImages := fmain.ImgList;
+  Result.OnPlaceBookmark := @PlaceBookmark;
 
   Result.OnStatusChange := OnStatusChange;
   if Assigned(OnStatusChange) then
