@@ -2,35 +2,28 @@ object FMacroEditor: TFMacroEditor
   Left = 350
   Height = 506
   Top = 31
-  Width = 396
+  Width = 618
   Caption = 'Macro editor'
   ClientHeight = 506
-  ClientWidth = 396
+  ClientWidth = 618
   Constraints.MinHeight = 340
   Constraints.MinWidth = 250
   Font.Height = -12
-  LCLVersion = '4.99.0.0'
+  LCLVersion = '5.99.0.0'
   OnClose = FormClose
   OnShow = FormShow
   inline SynEdit1: TSynEdit
     Left = 0
     Height = 164
     Top = 342
-    Width = 396
+    Width = 618
     Align = alClient
     Font.Height = -13
     Font.Name = 'Courier New'
-    Font.Pitch = fpFixed
     Font.Quality = fqNonAntialiased
     Font.Style = [fsBold]
-    ParentColor = False
-    ParentFont = False
     TabOrder = 0
-    Gutter.Width = 23
-    Gutter.MouseActions = <>
-    RightGutter.Width = 0
-    RightGutter.MouseActions = <>
-    Keystrokes = <    
+    KeyStrokes = <    
       item
         Command = ecUp
         ShortCut = 38
@@ -451,51 +444,35 @@ object FMacroEditor: TFMacroEditor
         Command = ecColSelEditorBottom
         ShortCut = 57379
       end>
-    MouseActions = <>
-    MouseTextActions = <>
-    MouseSelActions = <>
-    VisibleSpecialChars = [vscSpace, vscTabAtLast]
     ReadOnly = True
-    SelectedColor.ForePriority = 50
-    SelectedColor.BackPriority = 50
-    SelectedColor.FramePriority = 50
     SelectedColor.BoldPriority = 0
     SelectedColor.ItalicPriority = 0
     SelectedColor.UnderlinePriority = 0
     SelectedColor.StrikeOutPriority = 0
-    BracketHighlightStyle = sbhsBoth
-    BracketMatchColor.Foreground = clNone
-    BracketMatchColor.Background = clNone
-    BracketMatchColor.Style = [fsBold]
-    FoldedCodeColor.Foreground = clGray
-    FoldedCodeColor.Background = clNone
-    FoldedCodeColor.FrameColor = clGray
-    MouseLinkColor.Foreground = clBlue
-    MouseLinkColor.Background = clNone
-    LineHighlightColor.Foreground = clNone
-    LineHighlightColor.Background = clNone
+    inline SynLeftGutterPartList1: TSynGutterPartList
+    end
   end
   object pnlTop: TPanel
     Left = 0
     Height = 342
     Top = 0
-    Width = 396
+    Width = 618
     Align = alTop
     AutoSize = True
     ClientHeight = 342
-    ClientWidth = 396
+    ClientWidth = 618
     Constraints.MinHeight = 340
     TabOrder = 1
     object pnlButtons: TPanel
-      Left = 270
+      Left = 494
       Height = 340
       Top = 1
-      Width = 125
+      Width = 123
       Align = alRight
       AutoSize = True
       BevelOuter = bvNone
       ClientHeight = 340
-      ClientWidth = 125
+      ClientWidth = 123
       Constraints.MinHeight = 340
       TabOrder = 0
       object btnRename: TButton
@@ -507,7 +484,7 @@ object FMacroEditor: TFMacroEditor
         Left = 6
         Height = 25
         Top = 6
-        Width = 113
+        Width = 111
         Anchors = [akTop, akLeft, akRight]
         AutoSize = True
         BorderSpacing.Left = 6
@@ -527,7 +504,7 @@ object FMacroEditor: TFMacroEditor
         Left = 6
         Height = 25
         Top = 166
-        Width = 113
+        Width = 111
         Anchors = [akLeft, akRight, akBottom]
         AutoSize = True
         BorderSpacing.Left = 6
@@ -548,7 +525,7 @@ object FMacroEditor: TFMacroEditor
         Left = 6
         Height = 25
         Top = 278
-        Width = 113
+        Width = 111
         Anchors = [akLeft, akRight, akBottom]
         AutoSize = True
         BorderSpacing.Left = 6
@@ -570,7 +547,7 @@ object FMacroEditor: TFMacroEditor
         Left = 6
         Height = 25
         Top = 309
-        Width = 113
+        Width = 111
         Anchors = [akLeft, akRight, akBottom]
         AutoSize = True
         BorderSpacing.Left = 6
@@ -591,7 +568,7 @@ object FMacroEditor: TFMacroEditor
         Left = 6
         Height = 25
         Top = 37
-        Width = 113
+        Width = 111
         Anchors = [akTop, akLeft, akRight]
         AutoSize = True
         BorderSpacing.Left = 6
@@ -611,7 +588,7 @@ object FMacroEditor: TFMacroEditor
         Left = 6
         Height = 75
         Top = 197
-        Width = 113
+        Width = 111
         Anchors = [akLeft, akRight, akBottom]
         AutoSize = True
         BorderSpacing.Left = 6
@@ -619,8 +596,8 @@ object FMacroEditor: TFMacroEditor
         BorderSpacing.Right = 6
         BevelOuter = bvNone
         BorderStyle = bsSingle
-        ClientHeight = 75
-        ClientWidth = 113
+        ClientHeight = 71
+        ClientWidth = 107
         TabOrder = 5
         object edRepeat: TSpinEdit
           AnchorSideLeft.Control = PanelRepeat
@@ -649,7 +626,7 @@ object FMacroEditor: TFMacroEditor
           Left = 3
           Height = 19
           Top = 3
-          Width = 103
+          Width = 101
           Anchors = [akTop, akLeft, akRight]
           BorderSpacing.Left = 3
           BorderSpacing.Top = 3
@@ -665,7 +642,7 @@ object FMacroEditor: TFMacroEditor
           Left = 9
           Height = 19
           Top = 52
-          Width = 100
+          Width = 98
           BorderSpacing.Left = 9
           BorderSpacing.Top = 4
           Caption = 'until end of file'
@@ -678,15 +655,16 @@ object FMacroEditor: TFMacroEditor
       Left = 1
       Height = 340
       Top = 1
-      Width = 269
+      Width = 493
       Align = alClient
       AutoWidthLastColumn = True
+      BorderStyle = bsNone
       Columns = <      
         item
           Width = 200
         end      
         item
-          Width = 65
+          Width = 293
         end>
       RowSelect = True
       SortType = stText

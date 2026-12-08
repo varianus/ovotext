@@ -39,7 +39,7 @@
           </Target>
           <SearchPaths>
             <IncludeFiles Value="$(ProjOutDir)"/>
-            <OtherUnitFiles Value="highlighters;printing;platform\$SrcOS($(TargetOS))"/>
+            <OtherUnitFiles Value="highlighters;printing;platform\$SrcOS($(TargetOS));textscript"/>
             <UnitOutputDirectory Value="lib\$(TargetCPU)-$(TargetOS)"/>
           </SearchPaths>
           <CodeGeneration>
@@ -79,7 +79,7 @@
           </Target>
           <SearchPaths>
             <IncludeFiles Value="$(ProjOutDir)"/>
-            <OtherUnitFiles Value="highlighters;printing;platform\$SrcOS($(TargetOS))"/>
+            <OtherUnitFiles Value="highlighters;printing;platform\$SrcOS($(TargetOS));textscript"/>
             <UnitOutputDirectory Value="lib\$(TargetCPU)-$(TargetOS)"/>
           </SearchPaths>
           <Parsing>
@@ -118,7 +118,7 @@
           </Target>
           <SearchPaths>
             <IncludeFiles Value="$(ProjOutDir)"/>
-            <OtherUnitFiles Value="highlighters;printing;platform\$SrcOS($(TargetOS))"/>
+            <OtherUnitFiles Value="highlighters;printing;platform\$SrcOS($(TargetOS));textscript"/>
             <UnitOutputDirectory Value="lib\$(TargetCPU)-$(TargetOS)"/>
           </SearchPaths>
           <CodeGeneration>
@@ -155,14 +155,14 @@
     </PublishOptions>
     <RunParams>
       <local>
-        <CommandLineParams Value="c:\temp\test.txt"/>
+        <CommandLineParams Value="c:\temp\risultati_MIEI2.txt"/>
         <LaunchingApplication PathPlusParams="\usr\X11R6\bin\xterm -T &apos;Lazarus Run Output&apos; -e $(LazarusDir)\tools\runwait.sh $(TargetCmdLine)"/>
       </local>
       <FormatVersion Value="2"/>
       <Modes>
         <Mode Name="default">
           <local>
-            <CommandLineParams Value="c:\temp\test.txt"/>
+            <CommandLineParams Value="c:\temp\risultati_MIEI2.txt"/>
             <LaunchingApplication PathPlusParams="\usr\X11R6\bin\xterm -T &apos;Lazarus Run Output&apos; -e $(LazarusDir)\tools\runwait.sh $(TargetCmdLine)"/>
           </local>
         </Mode>
@@ -351,6 +351,44 @@
         <IsPartOfProject Value="True"/>
         <UnitName Value="CmdLineParser"/>
       </Unit>
+      <Unit>
+        <Filename Value="textscript\uAST.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="textscript\uBuffer.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="textscript\uInterpreter.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="textscript\uLexer.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="textscript\uParser.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="textscript\utextscript.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="uTextScript"/>
+      </Unit>
+      <Unit>
+        <Filename Value="uscripteditor.pas"/>
+        <IsPartOfProject Value="True"/>
+        <ComponentName Value="FScriptEditor"/>
+        <HasResources Value="True"/>
+        <ResourceBaseClass Value="Form"/>
+        <UnitName Value="uScriptEditor"/>
+      </Unit>
+      <Unit>
+        <Filename Value="uscripthandler.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="uScriptHandler"/>
+      </Unit>
     </Units>
   </ProjectOptions>
   <CompilerOptions>
@@ -361,7 +399,7 @@
     </Target>
     <SearchPaths>
       <IncludeFiles Value="$(ProjOutDir)"/>
-      <OtherUnitFiles Value="highlighters;printing;platform\$SrcOS($(TargetOS))"/>
+      <OtherUnitFiles Value="highlighters;printing;platform\$SrcOS($(TargetOS));textscript"/>
       <UnitOutputDirectory Value="lib\$(TargetCPU)-$(TargetOS)"/>
     </SearchPaths>
     <Parsing>

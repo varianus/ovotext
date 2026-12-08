@@ -27,7 +27,7 @@ uses
   StdActns, uEditor, LCLType, Clipbrd, StdCtrls, ExtCtrls, SynEditTypes, PrintersDlgs, Config, SupportFuncs, LazUtils,
   LazUTF8, SingleInstance, udmmain, uDglGoTo, SynEditPrint, simplemrumanager, SynMacroRecorder, uMacroRecorder,
   uMacroEditor, SynEditLines, SynEdit, SynEditKeyCmds, SynHighlighterMarkdown, laz.VirtualTrees, replacedialog, lclintf,
-  jsontools, umacroplayback, uKeys, udlgsort, CmdLineParser, FontImageList, LMessages;
+  jsontools, umacroplayback, uKeys, udlgsort, CmdLineParser, FontImageList, LMessages, uScriptHandler;
 
 type
 
@@ -61,6 +61,7 @@ type
     actFullScreen: TAction;
     actFileNameToClipboard: TAction;
     actCustomSort: TAction;
+    actScriptManage: TAction;
     actKeyStrokes: TAction;
     actRemoveEmpty: TAction;
     actMonitoring: TAction;
@@ -69,6 +70,10 @@ type
     actSaveSession: TAction;
     actUnQuote: TAction;
     FileBrowseFolder: TAction;
+    Separator4: TMenuItem;
+    mnuSavedScripts: TMenuItem;
+    MenuItem54: TMenuItem;
+    MenuItem55: TMenuItem;
     ViewToggleFolder: TAction;
     FileReloadFolder: TAction;
     FileOpenFolder: TAction;
@@ -331,6 +336,7 @@ type
     procedure actQuoteExecute(Sender: TObject);
     procedure actRemoveEmptyExecute(Sender: TObject);
     procedure actSaveSessionExecute(Sender: TObject);
+    procedure actScriptManageExecute(Sender: TObject);
     procedure actUnQuoteExecute(Sender: TObject);
     procedure actWrapLinesExecute(Sender: TObject);
     procedure FileBrowseFolderExecute(Sender: TObject);
@@ -421,8 +427,10 @@ type
   private
     EditorFactory: TEditorFactory;
     SynMacroRec: TMacroRecorder;
+    ScriptHandler: TScriptHandler;
     MRU: TMRUMenuManager;
     Macros: TMRUMenuManager;
+    Scripts: TMRUMenuManager;
 
     FindText, ReplaceText: string;
     SynOption: TMySynSearchOptions;
@@ -446,7 +454,9 @@ type
     procedure RecentFileEvent(Sender: TObject; const AFileName: string; const AData: TObject);
     procedure NewEditor(Editor: TEditor);
     procedure RecentMacroEvent(Sender: TObject; const AFileName: string; const AData: TObject);
+    procedure RecentScriptEvent(Sender: TObject; const AFileName: string; const AData: TObject);
     procedure RenderLine(aCanvas: TCanvas; aRect: TRect; Obj: TFindResult);
+    procedure ScriptHandlerListChange(Sender: TObject);
     procedure ServerReceivedParams(Sender: TBaseSingleInstance; aParams: TStringList);
     procedure ShowTabs(Sender: TObject);
     procedure SetupSaveDialog(SaveMode: TSaveMode);
@@ -463,7 +473,7 @@ var
 
 implementation
 
-uses lclproc, Stringcostants, uabout, SynExportHTML;
+uses lclproc, Stringcostants, uabout, uScriptEditor, SynExportHTML;
 
   {$R *.lfm}
 
@@ -767,6 +777,11 @@ end;
 procedure TfMain.actSaveSessionExecute(Sender: TObject);
 begin
   EditorFactory.SaveSession;
+end;
+
+procedure TfMain.actScriptManageExecute(Sender: TObject);
+begin
+  ShowScriptEditor(ScriptHandler);
 end;
 
 function ExtractQuotedStr(const S: string): string;
@@ -1375,6 +1390,17 @@ begin
   Macros.ShowRecentFiles;
   SynMacroRec.OnListChange := @SynMacroRecListChange;
 
+
+  ScriptHandler := TScriptHandler.Create(EditorFactory);
+  Scripts := TMRUMenuManager.Create(Self);
+  Scripts.MenuItem := mnuSavedScripts;
+  Scripts.OnRecentFile := @RecentScriptEvent;
+  Scripts.MaxRecent := 15;
+  Scripts.Recent.Clear;
+  ScriptHandler.Scripts.ScriptNames(Scripts.Recent);
+  Scripts.ShowRecentFiles;
+  ScriptHandler.OnListChange := @ScriptHandlerListChange;
+
   //// move close button to right
   //tbbCloseAll.Align := alRight;
   //tbbSepClose.Align := alRight;
@@ -1503,6 +1529,7 @@ begin
   Mru.Free;
   SynMacroRec.Free;
   Macros.Free;
+  ScriptHandler.Free;
   FreeAndNil(EditorFactory);
   ReplaceDialog.Free;
 end;
@@ -1858,6 +1885,13 @@ begin
   Macros.ShowRecentFiles;
 end;
 
+
+procedure TfMain.ScriptHandlerListChange(Sender: TObject);
+begin
+  ScriptHandler.Scripts.ScriptNames(Scripts.Recent);
+  Scripts.ShowRecentFiles;
+end;
+
 procedure TfMain.SaveConfig;
 begin
   with ConfigObj.ConfigHolder do
@@ -2080,6 +2114,11 @@ end;
 procedure TfMain.RecentMacroEvent(Sender: TObject; const AFileName: string; const AData: TObject);
 begin
   SynMacroRec.PlayBack(TMacro(Adata));
+end;
+
+procedure TfMain.RecentScriptEvent(Sender: TObject; const AFileName: string; const AData: TObject);
+begin
+  ScriptHandler.Execute(TScript(AData));
 end;
 
 procedure TfMain.NewEditor(Editor: TEditor);

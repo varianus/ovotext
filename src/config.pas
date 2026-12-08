@@ -47,7 +47,9 @@ uses
   SynHighlighterProlog, SynHighlighterRC, SynHighlighterR,
   SynHighlighterMD,
   // from Pinote Editor
-  MySEHighlighterGO, MySEHighlighterRust
+  MySEHighlighterGO, MySEHighlighterRust,
+  // mine
+  SynHighlighterTextScript
   ;
 
 type
@@ -58,7 +60,7 @@ type
   end;
 
 const
-  HIGHLIGHTERCOUNT = 51;
+  HIGHLIGHTERCOUNT = 52;
   ARHighlighter: array [0..HIGHLIGHTERCOUNT - 1] of RHighlighter = (
   (HLClass: TMySEHighlighterGo; Filter: SYNS_FilterGO; HL: nil),
   (HLClass: TMySEHighlighterRust; Filter: SYNS_FilterRust; HL: nil),
@@ -106,6 +108,7 @@ const
   (HLClass: TSynSQLSyn; Filter: SYNS_FilterSQL; HL: nil),
   (HLClass: TSynTclTkSyn; Filter: SYNS_FilterTclTk; HL: nil),
   (HLClass: TSynTeXSyn; Filter: SYNS_FilterTclTk; HL: nil),
+  (HLClass: TSynTextScriptSyn; Filter: SYNS_FilterTextScript; HL: nil),
   (HLClass: TSynUNIXShellScriptSyn; Filter: SYNS_FilterUNIXShellScript; HL: nil),
   (HLClass: TSynVBScriptSyn; Filter: SYNS_FilterVBScript; HL: nil),
   (HLClass: TSynVBSyn; Filter: SYNS_FilterVisualBASIC; HL: nil),

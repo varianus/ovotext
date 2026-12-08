@@ -86,8 +86,13 @@ resourcestring
   RSMacroDefaultName = 'Current recorded macro';
   RSMacroSaving = 'Select a name for macro';
   RSMacroNewName = 'Select a new name for macro';
-
   RSMacroDelete  = 'Delete macro "%s" ?';
+
+  RSScript        = 'Script';
+  RSScriptDefaultName = 'Current recorded Script';
+  RSScriptSaving = 'Select a name for Script';
+  RSScriptNewName = 'Select a new name for Script';
+  RSScriptDelete  = 'Delete Script "%s" ?';
 
   RSFoundHeader = '%s Find "%s" (%d matches, %d lines)';
 

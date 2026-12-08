@@ -200,6 +200,27 @@ msgid ""
 " \"%s\"?"
 msgstr ""
 
+#: stringcostants.rsscript
+msgid "Script"
+msgstr ""
+
+#: stringcostants.rsscriptdefaultname
+msgid "Current recorded Script"
+msgstr ""
+
+#: stringcostants.rsscriptdelete
+#, object-pascal-format
+msgid "Delete Script \"%s\" ?"
+msgstr ""
+
+#: stringcostants.rsscriptnewname
+msgid "Select a new name for Script"
+msgstr ""
+
+#: stringcostants.rsscriptsaving
+msgid "Select a name for Script"
+msgstr ""
+
 #: stringcostants.rsstatusbarinsmode
 msgid "INS"
 msgstr ""
@@ -451,6 +472,7 @@ msgid "Delete"
 msgstr ""
 
 #: tfmacroeditor.btnplay.caption
+msgctxt "tfmacroeditor.btnplay.caption"
 msgid "Playback macro"
 msgstr ""
 
@@ -464,10 +486,12 @@ msgid "Stop recording"
 msgstr ""
 
 #: tfmacroeditor.btnrename.caption
+msgctxt "tfmacroeditor.btnrename.caption"
 msgid "Rename"
 msgstr ""
 
 #: tfmacroeditor.caption
+msgctxt "tfmacroeditor.caption"
 msgid "Macro editor"
 msgstr ""
 
@@ -668,6 +692,10 @@ msgstr ""
 
 #: tfmain.actsavesession.caption
 msgid "Save Session"
+msgstr ""
+
+#: tfmain.actscriptmanage.caption
+msgid "Manage"
 msgstr ""
 
 #: tfmain.actshowrownumber.caption
@@ -978,6 +1006,10 @@ msgstr ""
 msgid "Navigation"
 msgstr ""
 
+#: tfmain.menuitem54.caption
+msgid "Scripts"
+msgstr ""
+
 #: tfmain.menuitem59.caption
 msgid "Text Case"
 msgstr ""
@@ -1050,6 +1082,10 @@ msgstr ""
 msgid "Saved Macro"
 msgstr ""
 
+#: tfmain.mnusavedscripts.caption
+msgid "Saved Scripts"
+msgstr ""
+
 #: tfmain.mnutabs.caption
 msgid "Tabs"
 msgstr ""
@@ -1099,5 +1135,29 @@ msgstr ""
 
 #: tfmain.viewtogglefolder.caption
 msgid "Folder"
+msgstr ""
+
+#: tfscripteditor.btnadd.caption
+msgid "Add"
+msgstr ""
+
+#: tfscripteditor.btndelete.caption
+msgctxt "tfscripteditor.btndelete.caption"
+msgid "Delete"
+msgstr ""
+
+#: tfscripteditor.btnplay.caption
+msgctxt "tfscripteditor.btnplay.caption"
+msgid "Execute"
+msgstr ""
+
+#: tfscripteditor.btnrename.caption
+msgctxt "tfscripteditor.btnrename.caption"
+msgid "Rename"
+msgstr ""
+
+#: tfscripteditor.caption
+msgctxt "tfscripteditor.caption"
+msgid "Macro editor"
 msgstr ""
 

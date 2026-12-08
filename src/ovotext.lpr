@@ -34,10 +34,10 @@ uses
   uMetaDarkStyle,
   {$ENDIF}
   //projects unit
-  umain, uabout, udmmain, Stringcostants, SupportFuncs, config,
-  uCheckFileChange, udglgoto, simplemrumanager, uMacroEditor, uActionMacro,
-  uReplaceMacro, uMacroRecorder, ReplaceDialog, LazLogger, SimpleSingleInstance,
-  JsonTools, umacroplayback, iconloader, udlgsort, Comparer, CmdLineParser, ovocomponents;
+  umain, uabout, udmmain, Stringcostants, SupportFuncs, config, uCheckFileChange, udglgoto, simplemrumanager,
+  uMacroEditor, uActionMacro, uReplaceMacro, uMacroRecorder, ReplaceDialog, LazLogger, SimpleSingleInstance, JsonTools,
+  umacroplayback, iconloader, udlgsort, Comparer, CmdLineParser, uScriptEditor, uScriptHandler, ovocomponents, uAST,
+  uBuffer, uInterpreter, uLexer, uParser, uTextScript;
 
 {$R *.res}
 begin

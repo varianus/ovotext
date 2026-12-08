@@ -67,6 +67,7 @@ object fMain: TfMain
     ButtonHeight = 26
     ButtonWidth = 28
     Images = ImgList
+    ImagesWidth = 24
     ParentShowHint = False
     ShowHint = True
     TabOrder = 1
@@ -263,7 +264,7 @@ object fMain: TfMain
         Action = FileOpenFolder
       end
       object ToolButton22: TToolButton
-        Left = 28
+        Left = 24
         Top = 2
         Action = FileReloadFolder
       end
@@ -653,6 +654,18 @@ object fMain: TfMain
       end
       object mnuSavedMacros: TMenuItem
         Caption = 'Saved Macro'
+      end
+    end
+    object MenuItem54: TMenuItem
+      Caption = 'Scripts'
+      object MenuItem55: TMenuItem
+        Action = actScriptManage
+      end
+      object Separator4: TMenuItem
+        Caption = '-'
+      end
+      object mnuSavedScripts: TMenuItem
+        Caption = 'Saved Scripts'
       end
     end
     object MenuItem3: TMenuItem
@@ -1285,6 +1298,11 @@ object fMain: TfMain
       Category = 'Tools'
       Caption = 'Custom sort....'
       OnExecute = actCustomSortExecute
+    end
+    object actScriptManage: TAction
+      Category = 'Script'
+      Caption = 'Manage'
+      OnExecute = actScriptManageExecute
     end
   end
   object SelectDirectoryDialog1: TSelectDirectoryDialog

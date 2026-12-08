@@ -242,6 +242,27 @@ msgstr ""
 "Salva modifiche a\n"
 " \"%s\"?"
 
+#: stringcostants.rsscript
+msgid "Script"
+msgstr ""
+
+#: stringcostants.rsscriptdefaultname
+msgid "Current recorded Script"
+msgstr ""
+
+#: stringcostants.rsscriptdelete
+#, object-pascal-format
+msgid "Delete Script \"%s\" ?"
+msgstr ""
+
+#: stringcostants.rsscriptnewname
+msgid "Select a new name for Script"
+msgstr ""
+
+#: stringcostants.rsscriptsaving
+msgid "Select a name for Script"
+msgstr ""
+
 #: stringcostants.rsstatusbarinsmode
 msgid "INS"
 msgstr "INS"
@@ -494,6 +515,7 @@ msgid "Delete"
 msgstr "Elimina"
 
 #: tfmacroeditor.btnplay.caption
+msgctxt "tfmacroeditor.btnplay.caption"
 msgid "Playback macro"
 msgstr "Esegui macro"
 
@@ -507,10 +529,12 @@ msgid "Stop recording"
 msgstr "Ferma registrazione"
 
 #: tfmacroeditor.btnrename.caption
+msgctxt "tfmacroeditor.btnrename.caption"
 msgid "Rename"
 msgstr "Rinomina"
 
 #: tfmacroeditor.caption
+msgctxt "tfmacroeditor.caption"
 msgid "Macro editor"
 msgstr "Editor Macro"
 
@@ -712,6 +736,10 @@ msgstr "Rimuovi linee vuote"
 #: tfmain.actsavesession.caption
 msgid "Save Session"
 msgstr "Salva sessione"
+
+#: tfmain.actscriptmanage.caption
+msgid "Manage"
+msgstr ""
 
 #: tfmain.actshowrownumber.caption
 msgid "Show row numbers"
@@ -1025,6 +1053,10 @@ msgstr "Operazioni sugli spazi"
 msgid "Navigation"
 msgstr "Navigazione"
 
+#: tfmain.menuitem54.caption
+msgid "Scripts"
+msgstr ""
+
 #: tfmain.menuitem59.caption
 msgid "Text Case"
 msgstr "Maiuscole/minuscole"
@@ -1097,6 +1129,10 @@ msgstr "Riapri files recenti"
 msgid "Saved Macro"
 msgstr "Macro Salvata"
 
+#: tfmain.mnusavedscripts.caption
+msgid "Saved Scripts"
+msgstr ""
+
 #: tfmain.mnutabs.caption
 msgid "Tabs"
 msgstr "Schede"
@@ -1147,4 +1183,33 @@ msgstr ""
 #: tfmain.viewtogglefolder.caption
 msgid "Folder"
 msgstr ""
+
+#: tfscripteditor.btnadd.caption
+msgid "Add"
+msgstr ""
+
+#: tfscripteditor.btndelete.caption
+#, fuzzy
+msgctxt "tfscripteditor.btndelete.caption"
+msgid "Delete"
+msgstr "Elimina"
+
+#: tfscripteditor.btnplay.caption
+#, fuzzy
+#| msgid "Playback macro"
+msgctxt "tfscripteditor.btnplay.caption"
+msgid "Execute"
+msgstr "Esegui macro"
+
+#: tfscripteditor.btnrename.caption
+#, fuzzy
+msgctxt "tfscripteditor.btnrename.caption"
+msgid "Rename"
+msgstr "Rinomina"
+
+#: tfscripteditor.caption
+#, fuzzy
+msgctxt "tfscripteditor.caption"
+msgid "Macro editor"
+msgstr "Editor Macro"
 
