@@ -46,7 +46,7 @@ begin
   WriteLn('  -e, --exec <script>   Execute inline TextScript instead of loading a file');
   WriteLn('  --dry-run             Run script without writing output text');
   WriteLn('  --trace               Log executed statements and cursor state to stderr');
-  WriteLn('  --max-steps <n>       Set loop step limit (default: 1000000)');
+  WriteLn('  --max-steps <n>       Set loop step limit (-1 for no limit; default: 1000000)');
   WriteLn('  -v, --version         Print version and exit');
   WriteLn('  -h, --help            Show this help message and exit');
 end;
@@ -77,6 +77,7 @@ var
   Buf: TTextBuffer;
   Interp: TInterpreter;
   J: Integer;
+  ExitStatus: Integer;
 
 begin
   InPlace := False;
@@ -137,7 +138,11 @@ begin
         WriteLn(StdErr, 'Error: --max-steps requires an integer argument.');
         Halt(1);
       end;
-      MaxStepsLimit := StrToInt64Def(ParamStr(I), 1000000);
+      if (not TryStrToInt64(ParamStr(I), MaxStepsLimit)) or (MaxStepsLimit < -1) then
+      begin
+        WriteLn(StdErr, 'Error: --max-steps requires an integer >= -1 (use -1 for no limit).');
+        Halt(1);
+      end;
     end
     else if (Length(Arg) > 0) and (Arg[1] = '-') then
     begin
@@ -189,6 +194,7 @@ begin
   Interp := TInterpreter.Create(Buf);
   Parser := nil;
   ProgramAST := nil;
+  ExitStatus := 0;
 
   try
     try
@@ -217,29 +223,30 @@ begin
       on E: ELexerError do
       begin
         WriteLn(StdErr, 'Lexer Error: ', E.Message);
-        Halt(3);
+        ExitStatus := 3;
       end;
       on E: EParserError do
       begin
         WriteLn(StdErr, 'Syntax Error: ', E.Message);
-        Halt(4);
+        ExitStatus := 4;
       end;
       on E: ERuntimeError do
       begin
         WriteLn(StdErr, 'Runtime Error: ', E.Message);
-        Halt(5);
+        ExitStatus := 5;
       end;
       on E: Exception do
       begin
         WriteLn(StdErr, 'Error: ', E.Message);
-        Halt(1);
+        ExitStatus := 1;
       end;
     end;
   finally
-    for J := 0 to High(ProgramAST) do
-      ProgramAST[J].Free;
+    FreeStmtArray(ProgramAST);
     Parser.Free;
     Interp.Free;
     Buf.Free;
   end;
+  if ExitStatus <> 0 then
+    ExitCode := ExitStatus;
 end.

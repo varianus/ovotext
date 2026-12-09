@@ -78,7 +78,7 @@ type
 implementation
 
 uses
-  umain;
+  umain, Dialogs;
 
 { TScript }
 
@@ -151,7 +151,12 @@ begin
     TextScript := TTextScript.Create;
 
   TextScript.LoadScript(Script.Source);
-  ed.TextOperation(@TextScript.Execute, [tomSelection,tomFullText]);
+  try
+    ed.TextOperation(@TextScript.Execute, [tomSelection,tomFullText]);
+  Except
+    on e: exception do
+      ShowMessageFmt(RSScriptError,[Script.Name,E.Message]);
+  end;
 
 end;
 

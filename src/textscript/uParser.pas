@@ -148,22 +148,27 @@ begin
   Count := 0;
   EffectiveStops := StopKinds + [tkEOF];
   SkipNewlines;
-  while not (Peek.Kind in EffectiveStops) do
-  begin
-    S := ParseStatement;
-    SetLength(Result, Count + 1);
-    Result[Count] := S;
-    Inc(Count);
-    if not (Peek.Kind in EffectiveStops) then
+  try
+    while not (Peek.Kind in EffectiveStops) do
     begin
-      if Peek.Kind = tkNewline then
-        SkipNewlines
+      S := ParseStatement;
+      SetLength(Result, Count + 1);
+      Result[Count] := S;
+      Inc(Count);
+      if not (Peek.Kind in EffectiveStops) then
+      begin
+        if Peek.Kind = tkNewline then
+          SkipNewlines
+        else
+          raise EParserError.CreateFmt('Expected newline after statement (got "%s" at line %d, col %d)',
+            [Peek.Lexeme, Peek.Line, Peek.Col]);
+      end
       else
-        raise EParserError.CreateFmt('Expected newline after statement (got "%s" at line %d, col %d)',
-          [Peek.Lexeme, Peek.Line, Peek.Col]);
-    end
-    else
-      SkipNewlines;
+        SkipNewlines;
+    end;
+  except
+    FreeStmtArray(Result);
+    raise;
   end;
 end;
 
@@ -214,12 +219,17 @@ begin
   Advance;
   Expect(tkAssign, 'Expected "=" in variable assignment');
   Result := TStmt.Create;
-  Result.Kind := skAssign;
-  Result.Line := Kw.Line;
-  Result.Col := Kw.Col;
-  Result.Name := UpperCase(NameTok.Lexeme);
-  SetLength(Result.Args, 1);
-  Result.Args[0] := ParseExpression;
+  try
+    Result.Kind := skAssign;
+    Result.Line := Kw.Line;
+    Result.Col := Kw.Col;
+    Result.Name := UpperCase(NameTok.Lexeme);
+    SetLength(Result.Args, 1);
+    Result.Args[0] := ParseExpression;
+  except
+    Result.Free;
+    raise;
+  end;
 end;
 
 function TParser.ParseIf: TStmt;
@@ -229,29 +239,34 @@ var
 begin
   IfTok := Advance; // IF
   Result := TStmt.Create;
-  Result.Kind := skIf;
-  Result.Line := IfTok.Line;
-  Result.Col := IfTok.Col;
+  try
+    Result.Kind := skIf;
+    Result.Line := IfTok.Line;
+    Result.Col := IfTok.Col;
 
-  BranchCount := 1;
-  SetLength(Result.Branches, BranchCount);
-  Result.Branches[0].Condition := ParseExpression;
-  Expect(tkKwThen, 'Expected THEN after IF condition');
-  Result.Branches[0].Body := ParseBlock([tkKwElseIf, tkKwElse, tkKwEndIf]);
-
-  while Match(tkKwElseIf) do
-  begin
-    Inc(BranchCount);
+    BranchCount := 1;
     SetLength(Result.Branches, BranchCount);
-    Result.Branches[BranchCount - 1].Condition := ParseExpression;
-    Expect(tkKwThen, 'Expected THEN after ELSEIF condition');
-    Result.Branches[BranchCount - 1].Body := ParseBlock([tkKwElseIf, tkKwElse, tkKwEndIf]);
+    Result.Branches[0].Condition := ParseExpression;
+    Expect(tkKwThen, 'Expected THEN after IF condition');
+    Result.Branches[0].Body := ParseBlock([tkKwElseIf, tkKwElse, tkKwEndIf]);
+
+    while Match(tkKwElseIf) do
+    begin
+      Inc(BranchCount);
+      SetLength(Result.Branches, BranchCount);
+      Result.Branches[BranchCount - 1].Condition := ParseExpression;
+      Expect(tkKwThen, 'Expected THEN after ELSEIF condition');
+      Result.Branches[BranchCount - 1].Body := ParseBlock([tkKwElseIf, tkKwElse, tkKwEndIf]);
+    end;
+
+    if Match(tkKwElse) then
+      Result.ElseBody := ParseBlock([tkKwEndIf]);
+
+    Expect(tkKwEndIf, 'Expected ENDIF to close IF block');
+  except
+    Result.Free;
+    raise;
   end;
-
-  if Match(tkKwElse) then
-    Result.ElseBody := ParseBlock([tkKwEndIf]);
-
-  Expect(tkKwEndIf, 'Expected ENDIF to close IF block');
 end;
 
 function TParser.ParseWhile: TStmt;
@@ -260,13 +275,18 @@ var
 begin
   WTok := Advance; // WHILE
   Result := TStmt.Create;
-  Result.Kind := skWhile;
-  Result.Line := WTok.Line;
-  Result.Col := WTok.Col;
-  Result.Cond := ParseExpression;
-  Expect(tkKwDo, 'Expected DO after WHILE condition');
-  Result.Body := ParseBlock([tkKwEndWhile]);
-  Expect(tkKwEndWhile, 'Expected ENDWHILE to close WHILE loop');
+  try
+    Result.Kind := skWhile;
+    Result.Line := WTok.Line;
+    Result.Col := WTok.Col;
+    Result.Cond := ParseExpression;
+    Expect(tkKwDo, 'Expected DO after WHILE condition');
+    Result.Body := ParseBlock([tkKwEndWhile]);
+    Expect(tkKwEndWhile, 'Expected ENDWHILE to close WHILE loop');
+  except
+    Result.Free;
+    raise;
+  end;
 end;
 
 function TParser.ParseFor: TStmt;
@@ -281,18 +301,23 @@ begin
   Advance;
   Expect(tkAssign, 'Expected "=" in FOR loop');
   Result := TStmt.Create;
-  Result.Kind := skFor;
-  Result.Line := FTok.Line;
-  Result.Col := FTok.Col;
-  Result.Name := UpperCase(VarTok.Lexeme);
-  Result.StartExpr := ParseExpression;
-  Expect(tkKwTo, 'Expected TO in FOR loop');
-  Result.EndExpr := ParseExpression;
-  if Match(tkKwStep) then
-    Result.StepExpr := ParseExpression;
-  Expect(tkKwDo, 'Expected DO in FOR loop');
-  Result.Body := ParseBlock([tkKwEndFor]);
-  Expect(tkKwEndFor, 'Expected ENDFOR to close FOR loop');
+  try
+    Result.Kind := skFor;
+    Result.Line := FTok.Line;
+    Result.Col := FTok.Col;
+    Result.Name := UpperCase(VarTok.Lexeme);
+    Result.StartExpr := ParseExpression;
+    Expect(tkKwTo, 'Expected TO in FOR loop');
+    Result.EndExpr := ParseExpression;
+    if Match(tkKwStep) then
+      Result.StepExpr := ParseExpression;
+    Expect(tkKwDo, 'Expected DO in FOR loop');
+    Result.Body := ParseBlock([tkKwEndFor]);
+    Expect(tkKwEndFor, 'Expected ENDFOR to close FOR loop');
+  except
+    Result.Free;
+    raise;
+  end;
 end;
 
 function TParser.ParseRepeat: TStmt;
@@ -301,13 +326,18 @@ var
 begin
   RTok := Advance; // REPEAT
   Result := TStmt.Create;
-  Result.Kind := skRepeat;
-  Result.Line := RTok.Line;
-  Result.Col := RTok.Col;
-  Result.StartExpr := ParseExpression;
-  Expect(tkKwTimes, 'Expected TIMES after REPEAT count');
-  Result.Body := ParseBlock([tkKwEndRepeat]);
-  Expect(tkKwEndRepeat, 'Expected ENDREPEAT to close REPEAT loop');
+  try
+    Result.Kind := skRepeat;
+    Result.Line := RTok.Line;
+    Result.Col := RTok.Col;
+    Result.StartExpr := ParseExpression;
+    Expect(tkKwTimes, 'Expected TIMES after REPEAT count');
+    Result.Body := ParseBlock([tkKwEndRepeat]);
+    Expect(tkKwEndRepeat, 'Expected ENDREPEAT to close REPEAT loop');
+  except
+    Result.Free;
+    raise;
+  end;
 end;
 
 function TParser.ParseForEachLine: TStmt;
@@ -316,13 +346,18 @@ var
 begin
   FTok := Advance; // FOREACH_LINE
   Result := TStmt.Create;
-  Result.Kind := skForEachLine;
-  Result.Line := FTok.Line;
-  Result.Col := FTok.Col;
-  if Peek.Kind = tkKwDo then
-    Advance;
-  Result.Body := ParseBlock([tkKwEndForEach]);
-  Expect(tkKwEndForEach, 'Expected ENDFOREACH to close FOREACH_LINE loop');
+  try
+    Result.Kind := skForEachLine;
+    Result.Line := FTok.Line;
+    Result.Col := FTok.Col;
+    if Peek.Kind = tkKwDo then
+      Advance;
+    Result.Body := ParseBlock([tkKwEndForEach]);
+    Expect(tkKwEndForEach, 'Expected ENDFOREACH to close FOREACH_LINE loop');
+  except
+    Result.Free;
+    raise;
+  end;
 end;
 
 function TParser.ParsePrint: TStmt;
@@ -331,11 +366,16 @@ var
 begin
   PTok := Advance; // PRINT
   Result := TStmt.Create;
-  Result.Kind := skPrint;
-  Result.Line := PTok.Line;
-  Result.Col := PTok.Col;
-  SetLength(Result.Args, 1);
-  Result.Args[0] := ParseExpression;
+  try
+    Result.Kind := skPrint;
+    Result.Line := PTok.Line;
+    Result.Col := PTok.Col;
+    SetLength(Result.Args, 1);
+    Result.Args[0] := ParseExpression;
+  except
+    Result.Free;
+    raise;
+  end;
 end;
 
 function TParser.ParseCommand: TStmt;
@@ -351,53 +391,55 @@ begin
       [CmdTok.Lexeme, CmdTok.Line, CmdTok.Col]);
 
   Result := TStmt.Create;
-  Result.Kind := skCommand;
-  Result.CommandKind := CmdKind;
-  Result.Line := CmdTok.Line;
-  Result.Col := CmdTok.Col;
-  Result.Name := UpperCase(CmdTok.Lexeme);
-  ArgCount := 0;
+  try
+    Result.Kind := skCommand;
+    Result.CommandKind := CmdKind;
+    Result.Line := CmdTok.Line;
+    Result.Col := CmdTok.Col;
+    Result.Name := UpperCase(CmdTok.Lexeme);
+    ArgCount := 0;
 
-  if not (Peek.Kind in StatementStops) then
-  begin
-    repeat
-      SetLength(Result.Args, ArgCount + 1);
-      Result.Args[ArgCount] := ParseExpression;
-      Inc(ArgCount);
-    until not Match(tkComma);
-  end;
+    if not (Peek.Kind in StatementStops) then
+    begin
+      repeat
+        SetLength(Result.Args, ArgCount + 1);
+        Result.Args[ArgCount] := ParseExpression;
+        Inc(ArgCount);
+      until not Match(tkComma);
+    end;
 
-  if CmdKind in ZeroArgCommands then
-  begin
-    MinArgs := 0;
-    MaxArgs := 0;
-  end
-  else if CmdKind in OneOptIntCommands then
-  begin
-    MinArgs := 0;
-    MaxArgs := 1;
-  end
-  else if CmdKind in OneArgCommands then
-  begin
-    MinArgs := 1;
-    MaxArgs := 1;
-  end
-  else if CmdKind in TwoArgCommands then
-  begin
-    MinArgs := 2;
-    MaxArgs := 2;
-  end
-  else
-  begin
-    MinArgs := 0;
-    MaxArgs := 0;
-  end;
+    if CmdKind in ZeroArgCommands then
+    begin
+      MinArgs := 0;
+      MaxArgs := 0;
+    end
+    else if CmdKind in OneOptIntCommands then
+    begin
+      MinArgs := 0;
+      MaxArgs := 1;
+    end
+    else if CmdKind in OneArgCommands then
+    begin
+      MinArgs := 1;
+      MaxArgs := 1;
+    end
+    else if CmdKind in TwoArgCommands then
+    begin
+      MinArgs := 2;
+      MaxArgs := 2;
+    end
+    else
+    begin
+      MinArgs := 0;
+      MaxArgs := 0;
+    end;
 
-  if (ArgCount < MinArgs) or (ArgCount > MaxArgs) then
-  begin
+    if (ArgCount < MinArgs) or (ArgCount > MaxArgs) then
+      raise EParserError.CreateFmt('Command %s expects %d..%d argument(s), got %d at line %d, col %d',
+        [UpperCase(CmdTok.Lexeme), MinArgs, MaxArgs, ArgCount, CmdTok.Line, CmdTok.Col]);
+  except
     Result.Free;
-    raise EParserError.CreateFmt('Command %s expects %d..%d argument(s), got %d at line %d, col %d',
-      [UpperCase(CmdTok.Lexeme), MinArgs, MaxArgs, ArgCount, CmdTok.Line, CmdTok.Col]);
+    raise;
   end;
 end;
 
@@ -412,17 +454,22 @@ var
   Node: TExpr;
 begin
   Result := ParseAnd;
-  while Peek.Kind = tkKwOr do
-  begin
-    OpTok := Advance;
-    Node := TExpr.Create;
-    Node.Kind := ekBinary;
-    Node.Line := OpTok.Line;
-    Node.Col := OpTok.Col;
-    Node.BinOp := bopOr;
-    Node.Left := Result;
-    Node.Right := ParseAnd;
-    Result := Node;
+  try
+    while Peek.Kind = tkKwOr do
+    begin
+      OpTok := Advance;
+      Node := TExpr.Create;
+      Node.Kind := ekBinary;
+      Node.Line := OpTok.Line;
+      Node.Col := OpTok.Col;
+      Node.BinOp := bopOr;
+      Node.Left := Result;
+      Result := Node;
+      Node.Right := ParseAnd;
+    end;
+  except
+    Result.Free;
+    raise;
   end;
 end;
 
@@ -432,17 +479,22 @@ var
   Node: TExpr;
 begin
   Result := ParseEquality;
-  while Peek.Kind = tkKwAnd do
-  begin
-    OpTok := Advance;
-    Node := TExpr.Create;
-    Node.Kind := ekBinary;
-    Node.Line := OpTok.Line;
-    Node.Col := OpTok.Col;
-    Node.BinOp := bopAnd;
-    Node.Left := Result;
-    Node.Right := ParseEquality;
-    Result := Node;
+  try
+    while Peek.Kind = tkKwAnd do
+    begin
+      OpTok := Advance;
+      Node := TExpr.Create;
+      Node.Kind := ekBinary;
+      Node.Line := OpTok.Line;
+      Node.Col := OpTok.Col;
+      Node.BinOp := bopAnd;
+      Node.Left := Result;
+      Result := Node;
+      Node.Right := ParseEquality;
+    end;
+  except
+    Result.Free;
+    raise;
   end;
 end;
 
@@ -452,20 +504,25 @@ var
   Node: TExpr;
 begin
   Result := ParseComparison;
-  while Peek.Kind in EqualityTokens do
-  begin
-    OpTok := Advance;
-    Node := TExpr.Create;
-    Node.Kind := ekBinary;
-    Node.Line := OpTok.Line;
-    Node.Col := OpTok.Col;
-    if OpTok.Kind = tkNeq then
-      Node.BinOp := bopNeq
-    else
-      Node.BinOp := bopEq;
-    Node.Left := Result;
-    Node.Right := ParseComparison;
-    Result := Node;
+  try
+    while Peek.Kind in EqualityTokens do
+    begin
+      OpTok := Advance;
+      Node := TExpr.Create;
+      Node.Kind := ekBinary;
+      Node.Line := OpTok.Line;
+      Node.Col := OpTok.Col;
+      if OpTok.Kind = tkNeq then
+        Node.BinOp := bopNeq
+      else
+        Node.BinOp := bopEq;
+      Node.Left := Result;
+      Result := Node;
+      Node.Right := ParseComparison;
+    end;
+  except
+    Result.Free;
+    raise;
   end;
 end;
 
@@ -475,22 +532,27 @@ var
   Node: TExpr;
 begin
   Result := ParseTerm;
-  while Peek.Kind in ComparisonTokens do
-  begin
-    OpTok := Advance;
-    Node := TExpr.Create;
-    Node.Kind := ekBinary;
-    Node.Line := OpTok.Line;
-    Node.Col := OpTok.Col;
-    case OpTok.Kind of
-      tkLt:  Node.BinOp := bopLt;
-      tkLte: Node.BinOp := bopLte;
-      tkGt:  Node.BinOp := bopGt;
-      tkGte: Node.BinOp := bopGte;
+  try
+    while Peek.Kind in ComparisonTokens do
+    begin
+      OpTok := Advance;
+      Node := TExpr.Create;
+      Node.Kind := ekBinary;
+      Node.Line := OpTok.Line;
+      Node.Col := OpTok.Col;
+      case OpTok.Kind of
+        tkLt:  Node.BinOp := bopLt;
+        tkLte: Node.BinOp := bopLte;
+        tkGt:  Node.BinOp := bopGt;
+        tkGte: Node.BinOp := bopGte;
+      end;
+      Node.Left := Result;
+      Result := Node;
+      Node.Right := ParseTerm;
     end;
-    Node.Left := Result;
-    Node.Right := ParseTerm;
-    Result := Node;
+  except
+    Result.Free;
+    raise;
   end;
 end;
 
@@ -500,20 +562,25 @@ var
   Node: TExpr;
 begin
   Result := ParseFactor;
-  while Peek.Kind in TermTokens do
-  begin
-    OpTok := Advance;
-    Node := TExpr.Create;
-    Node.Kind := ekBinary;
-    Node.Line := OpTok.Line;
-    Node.Col := OpTok.Col;
-    if OpTok.Kind = tkPlus then
-      Node.BinOp := bopAdd
-    else
-      Node.BinOp := bopSub;
-    Node.Left := Result;
-    Node.Right := ParseFactor;
-    Result := Node;
+  try
+    while Peek.Kind in TermTokens do
+    begin
+      OpTok := Advance;
+      Node := TExpr.Create;
+      Node.Kind := ekBinary;
+      Node.Line := OpTok.Line;
+      Node.Col := OpTok.Col;
+      if OpTok.Kind = tkPlus then
+        Node.BinOp := bopAdd
+      else
+        Node.BinOp := bopSub;
+      Node.Left := Result;
+      Result := Node;
+      Node.Right := ParseFactor;
+    end;
+  except
+    Result.Free;
+    raise;
   end;
 end;
 
@@ -523,21 +590,26 @@ var
   Node: TExpr;
 begin
   Result := ParseUnary;
-  while Peek.Kind in FactorTokens do
-  begin
-    OpTok := Advance;
-    Node := TExpr.Create;
-    Node.Kind := ekBinary;
-    Node.Line := OpTok.Line;
-    Node.Col := OpTok.Col;
-    case OpTok.Kind of
-      tkStar:  Node.BinOp := bopMul;
-      tkSlash: Node.BinOp := bopDiv;
-      tkKwMod: Node.BinOp := bopMod;
+  try
+    while Peek.Kind in FactorTokens do
+    begin
+      OpTok := Advance;
+      Node := TExpr.Create;
+      Node.Kind := ekBinary;
+      Node.Line := OpTok.Line;
+      Node.Col := OpTok.Col;
+      case OpTok.Kind of
+        tkStar:  Node.BinOp := bopMul;
+        tkSlash: Node.BinOp := bopDiv;
+        tkKwMod: Node.BinOp := bopMod;
+      end;
+      Node.Left := Result;
+      Result := Node;
+      Node.Right := ParseUnary;
     end;
-    Node.Left := Result;
-    Node.Right := ParseUnary;
-    Result := Node;
+  except
+    Result.Free;
+    raise;
   end;
 end;
 
@@ -549,14 +621,19 @@ begin
   begin
     OpTok := Advance;
     Result := TExpr.Create;
-    Result.Kind := ekUnary;
-    Result.Line := OpTok.Line;
-    Result.Col := OpTok.Col;
-    if OpTok.Kind = tkKwNot then
-      Result.UnaryOp := uopNot
-    else
-      Result.UnaryOp := uopNeg;
-    Result.Left := ParseUnary();
+    try
+      Result.Kind := ekUnary;
+      Result.Line := OpTok.Line;
+      Result.Col := OpTok.Col;
+      if OpTok.Kind = tkKwNot then
+        Result.UnaryOp := uopNot
+      else
+        Result.UnaryOp := uopNeg;
+      Result.Left := ParseUnary();
+    except
+      Result.Free;
+      raise;
+    end;
   end
   else
     Result := ParsePrimary;
@@ -610,7 +687,12 @@ begin
       begin
         Advance;
         Result := ParseExpression;
-        Expect(tkRParen, 'Expected ")" after expression');
+        try
+          Expect(tkRParen, 'Expected ")" after expression');
+        except
+          Result.Free;
+          raise;
+        end;
       end;
     tkIdent:
       begin
@@ -621,21 +703,26 @@ begin
           if FnKind = bfUnknown then
             raise EParserError.CreateFmt('Unknown function "%s" at line %d, col %d', [T.Lexeme, T.Line, T.Col]);
           Result := TExpr.Create;
-          Result.Kind := ekCall;
-          Result.Line := T.Line;
-          Result.Col := T.Col;
-          Result.Name := UpperCase(T.Lexeme);
-          Result.BuiltinFunc := FnKind;
-          ArgCount := 0;
-          if Peek.Kind <> tkRParen then
-          begin
-            repeat
-              SetLength(Result.Args, ArgCount + 1);
-              Result.Args[ArgCount] := ParseExpression;
-              Inc(ArgCount);
-            until not Match(tkComma);
+          try
+            Result.Kind := ekCall;
+            Result.Line := T.Line;
+            Result.Col := T.Col;
+            Result.Name := UpperCase(T.Lexeme);
+            Result.BuiltinFunc := FnKind;
+            ArgCount := 0;
+            if Peek.Kind <> tkRParen then
+            begin
+              repeat
+                SetLength(Result.Args, ArgCount + 1);
+                Result.Args[ArgCount] := ParseExpression;
+                Inc(ArgCount);
+              until not Match(tkComma);
+            end;
+            Expect(tkRParen, 'Expected ")" after function arguments');
+          except
+            Result.Free;
+            raise;
           end;
-          Expect(tkRParen, 'Expected ")" after function arguments');
         end
         else
         begin

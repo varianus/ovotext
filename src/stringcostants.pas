@@ -93,6 +93,8 @@ resourcestring
   RSScriptSaving = 'Select a name for Script';
   RSScriptNewName = 'Select a new name for Script';
   RSScriptDelete  = 'Delete Script "%s" ?';
+  RSScriptError = 'Errore executing script "%s" '+LineEnding+
+                  '%s';
 
   RSFoundHeader = '%s Find "%s" (%d matches, %d lines)';
 

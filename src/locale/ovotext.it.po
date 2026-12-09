@@ -255,6 +255,13 @@ msgstr ""
 msgid "Delete Script \"%s\" ?"
 msgstr ""
 
+#: stringcostants.rsscripterror
+#, object-pascal-format
+msgid ""
+"Errore executing script \"%s\" \n"
+"%s"
+msgstr ""
+
 #: stringcostants.rsscriptnewname
 msgid "Select a new name for Script"
 msgstr ""

@@ -64,6 +64,7 @@ type
     function ExecStmt(S: TStmt): TFlowSignal;
     procedure ExecCommand(S: TStmt);
     procedure EmitPrint(const Msg: string);
+    procedure StepTick(LineNum: Integer; const Context: string = '');
   public
     constructor Create(ABuffer: TTextBuffer);
     destructor Destroy; override;
@@ -197,6 +198,20 @@ begin
   FOutput.Add(Msg);
   if Assigned(FOnPrint) then
     FOnPrint(Msg);
+end;
+
+procedure TInterpreter.StepTick(LineNum: Integer; const Context: string);
+begin
+  Inc(FSteps);
+  if (FMaxSteps >= 0) and (FSteps > FMaxSteps) then
+  begin
+    if Context = '' then
+      raise ERuntimeError.CreateFmt('Execution step limit (%d) exceeded — possible infinite loop at line %d',
+        [FMaxSteps, LineNum])
+    else
+      raise ERuntimeError.CreateFmt('Execution step limit (%d) exceeded in %s at line %d',
+        [FMaxSteps, Context, LineNum]);
+  end;
 end;
 
 function TInterpreter.GetVar(const Name: string; out Val: TScriptValue): Boolean;
@@ -540,10 +555,7 @@ var
   LineIdx, CountBefore, Delta: Integer;
 begin
   Result := fsNone;
-  Inc(FSteps);
-  if FSteps > FMaxSteps then
-    raise ERuntimeError.CreateFmt('Execution step limit (%d) exceeded — possible infinite loop at line %d',
-      [FMaxSteps, S.Line]);
+  StepTick(S.Line);
 
   if FTrace then
   begin
@@ -584,10 +596,7 @@ begin
           Sig := ExecBlock(S.Body);
           if Sig = fsBreak then
             Break;
-          Inc(FSteps);
-          if FSteps > FMaxSteps then
-            raise ERuntimeError.CreateFmt('Execution step limit (%d) exceeded in WHILE loop at line %d',
-              [FMaxSteps, S.Line]);
+          StepTick(S.Line, 'WHILE loop');
         end;
       end;
     skFor:
@@ -612,10 +621,7 @@ begin
           if Sig = fsBreak then
             Break;
           CurV := CurV + StepV;
-          Inc(FSteps);
-          if FSteps > FMaxSteps then
-            raise ERuntimeError.CreateFmt('Execution step limit (%d) exceeded in FOR loop at line %d',
-              [FMaxSteps, S.Line]);
+          StepTick(S.Line, 'FOR loop');
         end;
       end;
     skRepeat:
@@ -628,10 +634,7 @@ begin
           if Sig = fsBreak then
             Break;
           Inc(CurV);
-          Inc(FSteps);
-          if FSteps > FMaxSteps then
-            raise ERuntimeError.CreateFmt('Execution step limit (%d) exceeded in REPEAT loop at line %d',
-              [FMaxSteps, S.Line]);
+          StepTick(S.Line, 'REPEAT loop');
         end;
       end;
     skForEachLine:
@@ -648,10 +651,7 @@ begin
           LineIdx := LineIdx + 1 + Delta;
           if LineIdx < 1 then
             LineIdx := 1;
-          Inc(FSteps);
-          if FSteps > FMaxSteps then
-            raise ERuntimeError.CreateFmt('Execution step limit (%d) exceeded in FOREACH_LINE loop at line %d',
-              [FMaxSteps, S.Line]);
+          StepTick(S.Line, 'FOREACH_LINE loop');
         end;
       end;
   end;

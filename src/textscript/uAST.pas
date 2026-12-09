@@ -268,6 +268,7 @@ function ValueToBool(const V: TScriptValue): Boolean;
 function LookupCommand(const Name: string): TCommandKind;
 function LookupBuiltinVar(const Name: string): TBuiltinVarKind;
 function LookupBuiltinFunc(const Name: string): TBuiltinFuncKind;
+procedure FreeStmtArray(var Stmts: TStmtArray);
 
 implementation
 
@@ -451,6 +452,15 @@ begin
   for I := 0 to High(Body) do
     Body[I].Free;
   inherited Destroy;
+end;
+
+procedure FreeStmtArray(var Stmts: TStmtArray);
+var
+  I: Integer;
+begin
+  for I := 0 to High(Stmts) do
+    Stmts[I].Free;
+  Stmts := nil;
 end;
 
 end.

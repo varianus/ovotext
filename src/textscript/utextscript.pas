@@ -64,7 +64,7 @@ end;
 function TTextScript.Execute(const Input: string): string;
 begin
   Buf.LoadFromString(Input);
-  Interp.MaxSteps := 1000000;// MaxStepsLimit;
+  Interp.MaxSteps := -1;// MaxStepsLimit;
   Interp.TraceEnabled := false;// TraceMode;
   Interp.Execute(ProgramAST);
   Result := Buf.AsString;

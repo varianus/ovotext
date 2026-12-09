@@ -32,7 +32,7 @@ uses
   SynEditTypes, SynEdit, SynGutter, SynGutterMarks, SynGutterLineNumber,
   SynPluginMultiCaret, SynPluginSyncroEdit, SynEditKeyCmds, SynEditSearch, SynEditMarks,
   SynEditMouseCmds, SynEditLines, SynEditWrappedView, Stringcostants, Forms, Graphics, Config, udmmain,
-  uCheckFileChange, SynEditHighlighter, Clipbrd, LConvEncoding, LazStringUtils, LazUTF16, LazEditHighlighter,
+  uCheckFileChange, Clipbrd, LConvEncoding, LazStringUtils, LazUTF16, LazEditHighlighter,
   ReplaceDialog, SupportFuncs, JsonTools, LCLVersion, Comparer;
 
 type
@@ -254,7 +254,7 @@ begin
     FUntitled      := False;
     Highlighter    := ConfigObj.getHighLighter(ExtractFileExt(fFileName));
     FSheet.Caption := ExtractFileName(fFileName)
-      {$IFDEF NEEDCLOSEBTN}
+    {$IFDEF NEEDCLOSEBTN}
       // reserve spaces for emulated close button
       + Space(6)
     {$ENDIF}
@@ -815,34 +815,18 @@ end;
 procedure TEditor.TextOperation(Operation: TTextOperationMethod; const Level: TTextOperationLevel);
 var
   i: integer;
-  tmpst: TStringList;
+  tmpText: String;
 begin
 
   if (tomSelection in Level) and SelAvail then
   begin
-    tmpst      := TStringList.Create;
-    tmpst.Text := SelText;
-    for i := 0 to tmpst.Count - 1 do
-      tmpst[i] := Operation(tmpst[i]);
-    SelText    := copy(tmpst.Text, 1, Length(tmpst.Text) - Length(LineEnding));
-  end
-  else
-  if (tomLines in Level) then
-  begin
-    BeginUpdate(True);
-    try
-      for i := 0 to Lines.Count - 1 do
-        SetLineText(i, Operation(Lines[i]));
-
-    finally
-      EndUpdate;
-    end;
+    tmpText := Operation(SelText);
+    SelText    := tmpText;
   end
   else
   begin
     BeginUpdate(True);
     try
-      //   for i := 0 to Lines.Count - 1 do
       begin
         SetText(Operation(Text));
       end;
