@@ -44,6 +44,7 @@ begin
   Parser.Free;
   Interp.Free;
   Buf.Free;
+  FreeStmtArray(ProgramAST);
   ProgramAST := nil;
   inherited Destroy;
 end;
