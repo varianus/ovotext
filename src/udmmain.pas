@@ -24,7 +24,7 @@ interface
 
 uses
   Classes, SysUtils, Forms, Dialogs, Controls,
-  SupportFuncs, SynEditHighlighter, SynExportHTML, Graphics, config,
+  SupportFuncs, SynEditHighlighter, SynExportHTML, Graphics, config, FontImageList,
   SynExportRTF;
 
 
@@ -33,7 +33,6 @@ type
   { TdmMain }
 
   TdmMain = class(TDataModule)
-    imgBookMark: TImageList;
   private
     fRTFExporter : TSynExporterRTF;
     fHTMLExporter : TSynExporterHTML;

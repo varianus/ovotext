@@ -1,6 +1,7 @@
 {"version":1,"strings":[
 {"hash":114601124,"name":"tfmain.caption","sourcebytes":[79,118,111,84,101,120,116],"value":"OvoText"},
 {"hash":63628709,"name":"tfmain.lbmessage.caption","sourcebytes":[108,98,77,101,115,115,97,103,101],"value":"lbMessage"},
+{"hash":106991074,"name":"tfmain.toolbar2.caption","sourcebytes":[84,111,111,108,66,97,114,50],"value":"ToolBar2"},
 {"hash":315429,"name":"tfmain.menuitem1.caption","sourcebytes":[70,105,108,101],"value":"File"},
 {"hash":139726590,"name":"tfmain.mnuopenrecent.caption","sourcebytes":[79,112,101,110,32,82,101,99,101,110,116,32,46,46,46],"value":"Open Recent ..."},
 {"hash":198533332,"name":"tfmain.mnureopenallrecent.caption","sourcebytes":[82,101,111,112,101,110,32,97,108,108,32,114,101,99,101,110,116],"value":"Reopen all recent"},
@@ -26,6 +27,8 @@
 {"hash":370579,"name":"tfmain.mnutabs.caption","sourcebytes":[84,97,98,115],"value":"Tabs"},
 {"hash":5470863,"name":"tfmain.menuitem84.caption","sourcebytes":[77,97,99,114,111],"value":"Macro"},
 {"hash":103478847,"name":"tfmain.mnusavedmacros.caption","sourcebytes":[83,97,118,101,100,32,77,97,99,114,111],"value":"Saved Macro"},
+{"hash":162072547,"name":"tfmain.menuitem54.caption","sourcebytes":[83,99,114,105,112,116,115],"value":"Scripts"},
+{"hash":2470323,"name":"tfmain.mnusavedscripts.caption","sourcebytes":[83,97,118,101,100,32,83,99,114,105,112,116,115],"value":"Saved Scripts"},
 {"hash":322608,"name":"tfmain.menuitem3.caption","sourcebytes":[72,101,108,112],"value":"Help"},
 {"hash":267817060,"name":"tfmain.fontdialog.title","sourcebytes":[83,101,108,101,99,116,32,97,32,70,111,110,116],"value":"Select a Font"},
 {"hash":315140,"name":"tfmain.fileexit.caption","sourcebytes":[69,120,105,116],"value":"Exit"},
@@ -128,7 +131,7 @@
 {"hash":55711113,"name":"tfmain.actfilenametoclipboard.caption","sourcebytes":[70,105,108,101,32,78,97,109,101,32,111,110,108,121],"value":"File Name only"},
 {"hash":202866162,"name":"tfmain.filereloadfolder.caption","sourcebytes":[82,101,108,111,97,100,32,70,111,108,100,101,114],"value":"Reload Folder"},
 {"hash":74268902,"name":"tfmain.fileopenfolder.caption","sourcebytes":[79,112,101,110,32,70,111,108,100,101,114,226,128,166],"value":"Open Folder\u2026"},
-{"hash":7816114,"name":"tfmain.fileclosefolder.caption","sourcebytes":[67,108,111,115,101,32,70,111,108,100,101,114],"value":"Close Folder"},
+{"hash":81144514,"name":"tfmain.viewtogglefolder.caption","sourcebytes":[70,111,108,100,101,114],"value":"Folder"},
 {"hash":224707570,"name":"tfmain.filebrowsefolder.caption","sourcebytes":[66,114,111,119,115,101,32,70,111,108,100,101,114],"value":"Browse Folder"},
 {"hash":189415987,"name":"tfmain.actunquote.caption","sourcebytes":[85,110,113,117,111,116,101,32,108,105,110,101,115],"value":"Unquote lines"},
 {"hash":206723342,"name":"tfmain.actsavesession.caption","sourcebytes":[83,97,118,101,32,83,101,115,115,105,111,110],"value":"Save Session"},
@@ -138,5 +141,6 @@
 {"hash":233295849,"name":"tfmain.actmonitoring.hint","sourcebytes":[77,111,110,105,116,111,114,105,110,103,32,40,116,97,105,108,32,45,102,41],"value":"Monitoring (tail -f)"},
 {"hash":161154483,"name":"tfmain.actremoveempty.caption","sourcebytes":[82,101,109,111,118,101,32,101,109,112,116,121,32,108,105,110,101,115],"value":"Remove empty lines"},
 {"hash":101711940,"name":"tfmain.actkeystrokes.caption","sourcebytes":[67,104,101,97,116,32,83,104,101,101,116],"value":"Cheat Sheet"},
-{"hash":203738734,"name":"tfmain.actcustomsort.caption","sourcebytes":[67,117,115,116,111,109,32,115,111,114,116,46,46,46,46],"value":"Custom sort...."}
+{"hash":203738734,"name":"tfmain.actcustomsort.caption","sourcebytes":[67,117,115,116,111,109,32,115,111,114,116,46,46,46,46],"value":"Custom sort...."},
+{"hash":87574485,"name":"tfmain.actscriptmanage.caption","sourcebytes":[77,97,110,97,103,101],"value":"Manage"}
 ]}

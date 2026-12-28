@@ -1,0 +1,7 @@
+{"version":1,"strings":[
+{"hash":59679858,"name":"tfscripteditor.caption","sourcebytes":[77,97,99,114,111,32,101,100,105,116,111,114],"value":"Macro editor"},
+{"hash":93079605,"name":"tfscripteditor.btnrename.caption","sourcebytes":[82,101,110,97,109,101],"value":"Rename"},
+{"hash":216771813,"name":"tfscripteditor.btnplay.caption","sourcebytes":[69,120,101,99,117,116,101],"value":"Execute"},
+{"hash":78392485,"name":"tfscripteditor.btndelete.caption","sourcebytes":[68,101,108,101,116,101],"value":"Delete"},
+{"hash":18340,"name":"tfscripteditor.btnadd.caption","sourcebytes":[65,100,100],"value":"Add"}
+]}

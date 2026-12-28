@@ -30,9 +30,9 @@ uses
   Classes, SysUtils, Controls, Dialogs, ComCtrls, LCLProc, LCLType,
   Generics.Collections,
   SynEditTypes, SynEdit, SynGutter, SynGutterMarks, SynGutterLineNumber,
-  SynPluginMultiCaret, SynPluginSyncroEdit, SynEditKeyCmds, SynEditSearch,
+  SynPluginMultiCaret, SynPluginSyncroEdit, SynEditKeyCmds, SynEditSearch, SynEditMarks,
   SynEditMouseCmds, SynEditLines, SynEditWrappedView, Stringcostants, Forms, Graphics, Config, udmmain,
-  uCheckFileChange, SynEditHighlighter, Clipbrd, LConvEncoding, LazStringUtils, LazUTF16, LazEditHighlighter,
+  uCheckFileChange, Clipbrd, LConvEncoding, LazStringUtils, LazUTF16, LazEditHighlighter,
   ReplaceDialog, SupportFuncs, JsonTools, LCLVersion, Comparer;
 
 type
@@ -52,6 +52,7 @@ var
 
 type
   TTextOperation = function(const Param: string): string;
+  TTextOperationMethod = function(const Param: string): string of object;
 
 type
   TMatch = record
@@ -149,7 +150,8 @@ type
     procedure LoadFromFile(AFileName: TFileName);
     procedure Sort(Ascending: boolean = True);
     procedure CustomSort(f: TCompareString);
-    procedure TextOperation(Operation: TTextOperation; const Level: TTextOperationLevel = DefaultOperationLevel);
+    procedure TextOperation(Operation: TTextOperation; const Level: TTextOperationLevel = DefaultOperationLevel); overload;
+    procedure TextOperation(Operation: TTextOperationMethod; const Level: TTextOperationLevel = DefaultOperationLevel); overload;
     procedure PushPos;
     procedure PopPos;
     function Save: boolean;
@@ -182,6 +184,9 @@ type
     fUntitledCounter: integer;
     FWatcher: TFileWatcher;
     function GetCurrentEditor: TEditor;
+    procedure LoadProject(FileName: TFileName);
+    procedure PlaceBookmark(Sender: TObject; var Mark: TSynEditMark);
+    procedure SaveProject(FileName: TFileNAme);
     procedure SetOnBeforeClose(AValue: TOnBeforeClose);
     procedure SetOnNewEditor(AValue: TOnEditorEvent);
     procedure ShowHintEvent(Sender: TObject; HintInfo: PHintInfo);
@@ -226,6 +231,7 @@ type
   end;
 
 implementation
+  uses umain;
 
 { TEditorTabSheet }
 
@@ -248,7 +254,7 @@ begin
     FUntitled      := False;
     Highlighter    := ConfigObj.getHighLighter(ExtractFileExt(fFileName));
     FSheet.Caption := ExtractFileName(fFileName)
-      {$IFDEF NEEDCLOSEBTN}
+    {$IFDEF NEEDCLOSEBTN}
       // reserve spaces for emulated close button
       + Space(6)
     {$ENDIF}
@@ -392,7 +398,7 @@ begin
   multicaret.DefaultColumnSelectMode := mcmCancelOnCaretMove;
 
   bm := TBitmap.Create;
-  dmMain.imgBookMark.GetBitmap(10, bm);
+  fMain.ImgList.GetBitmap(53, bm);
   SyncEdit := TSynPluginSyncroEdit.Create(self);
   SyncEdit.Editor := self;
   SyncEdit.GutterGlyph.Assign(bm);
@@ -806,6 +812,30 @@ begin
   end;
 end;
 
+procedure TEditor.TextOperation(Operation: TTextOperationMethod; const Level: TTextOperationLevel);
+var
+  i: integer;
+  tmpText: String;
+begin
+
+  if (tomSelection in Level) and SelAvail then
+  begin
+    tmpText := Operation(SelText);
+    SelText    := tmpText;
+  end
+  else
+  begin
+    BeginUpdate(True);
+    try
+      begin
+        SetText(Operation(Text));
+      end;
+    finally
+      EndUpdate;
+    end;
+  end;
+end;
+
 procedure TEditor.PushPos;
 begin
   fCaretPos := CaretXY;
@@ -980,6 +1010,10 @@ begin
     CloseEditor(TEditorTabSheet(APage).FEditor);
 end;
 
+procedure TEditorFactory.PlaceBookmark(Sender: TObject; var Mark: TSynEditMark);
+begin
+  Mark.ImageIndex := Mark.BookmarkNumber +43;
+end;
 
 
 function TEditorFactory.AddEditor(FileName: TFilename = ''): TEditor;
@@ -1046,7 +1080,8 @@ begin
   Result.Color := DefaultAttr.Background;
 
   Result.Options := Result.Options + [eoHideRightMargin];
-  Result.BookMarkOptions.BookmarkImages := dmMain.imgBookMark;
+  Result.BookMarkOptions.BookmarkImages := fmain.ImgList;
+  Result.OnPlaceBookmark := @PlaceBookmark;
 
   Result.OnStatusChange := OnStatusChange;
   if Assigned(OnStatusChange) then
@@ -1168,13 +1203,16 @@ begin
 end;
 
 procedure TEditorFactory.SaveSession;
+begin
+  SaveProject(ConfigObj.ConfigDir + 'session.sav');
+end;
+
+procedure TEditorFactory.SaveProject(FileName:TFileNAme);
 var
-  OutName: string;
   Node, Files, Data: TJsonNode;
   i: integer;
   Editor: TEditor;
 begin
-  OutName := ConfigObj.ConfigDir + 'session.sav';
   Node    := TJsonNode.Create;
   Files   := Node.Add('Files', nkArray);
   for i := 0 to PageCount - 1 do
@@ -1185,23 +1223,21 @@ begin
     Data.Add('Row', Editor.CaretY);
     Data.Add('Col', Editor.CaretX);
   end;
-  Node.SaveToFile(OutName, True);
+  Node.SaveToFile(FileName, True);
   Node.Free;
 
 end;
 
-procedure TEditorFactory.RestoreSession;
+procedure TEditorFactory.LoadProject(FileName:TFileName);
 var
-  InName: string;
   Node, Files, Data: TJsonNode;
   i, X, Y: integer;
   Editor: TEditor;
 begin
-  InName := ConfigObj.ConfigDir + 'session.sav';
   Node   := TJsonNode.Create;
   try
     try
-      Node.LoadFromFile(InName);
+      Node.LoadFromFile(FileName);
       Files := Node.Child('Files');
       for i := 0 to Files.Count - 1 do
       begin
@@ -1213,13 +1249,25 @@ begin
       end;
 
     except
-      ShowMessage('Error Restoring Session');
+      ShowMessage('Error loading project ');
     end;
 
   finally
     Node.Free;
   end;
 
+end;
+
+procedure TEditorFactory.RestoreSession;
+var
+  InName: string;
+  Node, Files, Data: TJsonNode;
+  i, X, Y: integer;
+  Editor: TEditor;
+begin
+  InName := ConfigObj.ConfigDir + 'session.sav';
+  if FileExists(InName) then
+    LoadProject(InName);
 end;
 
 procedure TEditorFactory.DoCheckFileChanges;

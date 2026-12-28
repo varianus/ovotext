@@ -4,8 +4,4 @@ object dmMain: TdmMain
   HorizontalOffset = 695
   VerticalOffset = 311
   Width = 725
-  object imgBookMark: TImageList
-    Left = 56
-    Top = 24
-  end
 end

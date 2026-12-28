@@ -27,7 +27,7 @@ uses
   StdActns, uEditor, LCLType, Clipbrd, StdCtrls, ExtCtrls, SynEditTypes, PrintersDlgs, Config, SupportFuncs, LazUtils,
   LazUTF8, SingleInstance, udmmain, uDglGoTo, SynEditPrint, simplemrumanager, SynMacroRecorder, uMacroRecorder,
   uMacroEditor, SynEditLines, SynEdit, SynEditKeyCmds, SynHighlighterMarkdown, laz.VirtualTrees, replacedialog, lclintf,
-  jsontools, umacroplayback, iconloader, uKeys, udlgsort, CmdLineParser, LMessages;
+  jsontools, umacroplayback, uKeys, udlgsort, CmdLineParser, FontImageList, LMessages, uScriptHandler;
 
 type
 
@@ -61,6 +61,7 @@ type
     actFullScreen: TAction;
     actFileNameToClipboard: TAction;
     actCustomSort: TAction;
+    actScriptManage: TAction;
     actKeyStrokes: TAction;
     actRemoveEmpty: TAction;
     actMonitoring: TAction;
@@ -69,7 +70,11 @@ type
     actSaveSession: TAction;
     actUnQuote: TAction;
     FileBrowseFolder: TAction;
-    FileCloseFolder: TAction;
+    Separator4: TMenuItem;
+    mnuSavedScripts: TMenuItem;
+    MenuItem54: TMenuItem;
+    MenuItem55: TMenuItem;
+    ViewToggleFolder: TAction;
     FileReloadFolder: TAction;
     FileOpenFolder: TAction;
     actMacroSave: TAction;
@@ -101,6 +106,7 @@ type
     ExportRTFToClipBoard: TAction;
     ExportRTFToFile: TAction;
     FilesTree: TTreeView;
+    ImgList: TFontImageList;
     lvFindResults: TLazVirtualStringTree;
     MenuItem100: TMenuItem;
     MenuItem101: TMenuItem;
@@ -207,7 +213,6 @@ type
     EditUndo: TEditUndo;
     FileOpen: TFileOpen;
     FileSaveAs: TFileSaveAs;
-    imgList: TImageList;
     MenuItem10: TMenuItem;
     MenuItem11: TMenuItem;
     MenuItem12: TMenuItem;
@@ -273,6 +278,7 @@ type
     StatusBar: TStatusBar;
     MainToolbar: TToolBar;
     ToolBar1: TToolBar;
+    ToolBar2: TToolBar;
     ToolButton1: TToolButton;
     ToolButton10: TToolButton;
     ToolButton11: TToolButton;
@@ -288,9 +294,9 @@ type
     ToolButton20: TToolButton;
     ToolButton21: TToolButton;
     ToolButton22: TToolButton;
-    ToolButton23: TToolButton;
     ToolButton24: TToolButton;
     ToolButton25: TToolButton;
+    ToolButton26: TToolButton;
     ToolButton3: TToolButton;
     tbbClose: TToolButton;
     tbbCloseAll: TToolButton;
@@ -330,10 +336,11 @@ type
     procedure actQuoteExecute(Sender: TObject);
     procedure actRemoveEmptyExecute(Sender: TObject);
     procedure actSaveSessionExecute(Sender: TObject);
+    procedure actScriptManageExecute(Sender: TObject);
     procedure actUnQuoteExecute(Sender: TObject);
     procedure actWrapLinesExecute(Sender: TObject);
     procedure FileBrowseFolderExecute(Sender: TObject);
-    procedure FileCloseFolderExecute(Sender: TObject);
+    procedure ViewToggleFolderExecute(Sender: TObject);
     procedure FileReloadFolderExecute(Sender: TObject);
     procedure actShowRowNumberExecute(Sender: TObject);
     procedure actShowToolbarExecute(Sender: TObject);
@@ -420,8 +427,10 @@ type
   private
     EditorFactory: TEditorFactory;
     SynMacroRec: TMacroRecorder;
+    ScriptHandler: TScriptHandler;
     MRU: TMRUMenuManager;
     Macros: TMRUMenuManager;
+    Scripts: TMRUMenuManager;
 
     FindText, ReplaceText: string;
     SynOption: TMySynSearchOptions;
@@ -439,14 +448,15 @@ type
     procedure BeforeCloseEditor(Editor: TEditor; var Cancel: boolean);
     procedure ExpandNode(NodeDir: TFileTreeNode; const Path: string);
     procedure LoadDir(Path: string);
-    procedure LoadImageList;
     procedure mnuLangClick(Sender: TObject);
     procedure mnuThemeClick(Sender: TObject);
     procedure EditorStatusChange(Sender: TObject; Changes: TSynStatusChanges);
     procedure RecentFileEvent(Sender: TObject; const AFileName: string; const AData: TObject);
     procedure NewEditor(Editor: TEditor);
     procedure RecentMacroEvent(Sender: TObject; const AFileName: string; const AData: TObject);
+    procedure RecentScriptEvent(Sender: TObject; const AFileName: string; const AData: TObject);
     procedure RenderLine(aCanvas: TCanvas; aRect: TRect; Obj: TFindResult);
+    procedure ScriptHandlerListChange(Sender: TObject);
     procedure ServerReceivedParams(Sender: TBaseSingleInstance; aParams: TStringList);
     procedure ShowTabs(Sender: TObject);
     procedure SetupSaveDialog(SaveMode: TSaveMode);
@@ -463,7 +473,7 @@ var
 
 implementation
 
-uses lclproc, Stringcostants, uabout, SynExportHTML;
+uses lclproc, Stringcostants, uabout, uScriptEditor, SynExportHTML;
 
   {$R *.lfm}
 
@@ -769,6 +779,11 @@ begin
   EditorFactory.SaveSession;
 end;
 
+procedure TfMain.actScriptManageExecute(Sender: TObject);
+begin
+  ShowScriptEditor(ScriptHandler);
+end;
+
 function ExtractQuotedStr(const S: string): string;
 var
   tmp: pchar;
@@ -809,10 +824,21 @@ begin
   LoadDir(ExtractFileDir(Ed.FileName));
 end;
 
-procedure TfMain.FileCloseFolderExecute(Sender: TObject);
+procedure TfMain.ViewToggleFolderExecute(Sender: TObject);
 begin
-  pnlLeft.Visible    := False;
-  splLeftBar.Visible := False;
+  if pnlLeft.Visible then
+  begin
+    pnlLeft.Visible    := False;
+    splLeftBar.Visible := False;
+    ViewToggleFolder.ImageIndex := 19;
+  end
+  else
+  begin
+    pnlLeft.Visible    := True;
+    splLeftBar.Visible := True;
+    ViewToggleFolder.ImageIndex := 41;
+  end;
+
 end;
 
 procedure TfMain.FileReloadFolderExecute(Sender: TObject);
@@ -1325,8 +1351,6 @@ var
   HighList: TStringList;
 begin
 
-  LoadImageList;
-
   Application.SingleInstance.OnServerReceivedParams := @ServerReceivedParams;
   MRU := TMRUMenuManager.Create(Self);
   MRU.MenuItem := mnuOpenRecent;
@@ -1365,6 +1389,17 @@ begin
   SynMacroRec.Macros.MacroNames(Macros.Recent);
   Macros.ShowRecentFiles;
   SynMacroRec.OnListChange := @SynMacroRecListChange;
+
+
+  ScriptHandler := TScriptHandler.Create(EditorFactory);
+  Scripts := TMRUMenuManager.Create(Self);
+  Scripts.MenuItem := mnuSavedScripts;
+  Scripts.OnRecentFile := @RecentScriptEvent;
+  Scripts.MaxRecent := 15;
+  Scripts.Recent.Clear;
+  ScriptHandler.Scripts.ScriptNames(Scripts.Recent);
+  Scripts.ShowRecentFiles;
+  ScriptHandler.OnListChange := @ScriptHandlerListChange;
 
   //// move close button to right
   //tbbCloseAll.Align := alRight;
@@ -1452,53 +1487,6 @@ begin
   //ActionList.State := asSuspended;
 end;
 
-procedure TfMain.LoadImageList;
-var
-  s: TResourceStream;
-  iconRender: TIconRenderer;
-begin
-  S := TResourceStream.Create(HInstance, 'OVOFONT', RT_RCDATA);
-  ImgList.BeginUpdate;
-  ImgList.Clear;
-  ImgList.Scaled := False;
-  ImgList.Height := MulDiv(24, Screen.PixelsPerInch, 96);
-  ImgList.Width  := ImgList.Height;
-
-  iconRender := TIconRenderer.Create(S);
-  iconRender.Color := GetSysColor(COLOR_BTNTEXT);
-  iconRender.SetSize(24, 22);
-  iconRender.AddToImageList(imglist, [
-    $41, $42, $43, $44, $45,  // 0.. 4  A B C D E
-    $46, $47, $48, $49, $4a,  // 5.. 9  F G H I J
-    $4b, $4c, $4d, $4e, $4f,  //10..14  K L M N O
-    $50, $51, $52, $53, $54,  //15..19  P Q R S T
-    $55, $56, $57, $58, $59,  //20..24  U V W X Y
-    $5a, $61, $62, $63, $64,  //25..29  Z a b c d
-    $65, $66, $67, $68, $69,  //30..34  e f g h i
-    $6a, $6b, $6c, $6d, $6E,  //35..39  j k l m n
-    $3b, $3c, $5b]);          //40..42  ; < [
-
-  iconRender.Color := GetSysColor(COLOR_HIGHLIGHT);
-  iconRender.AddToImageList(imglist, [$6E]);  //43
-
-  ImgList.EndUpdate;
-
-  dmMain.imgBookMark.BeginUpdate;
-  dmMain.imgBookMark.Clear;
-  dmMain.imgBookMark.Height := MulDiv(16, Screen.PixelsPerInch, 96);
-  dmMain.imgBookMark.Width  := dmMain.imgBookMark.Height;
-
-  iconRender.Color := GetSysColor(COLOR_HIGHLIGHT);
-  iconRender.SetSize(16, 16);
-  iconRender.AddToImageList(dmMain.imgBookMark, [$30, $31, $32, $33, $34,
-    $35, $36, $37, $38, $39, $3a]);   // 0 1 2 3 4 5 6 7 8 9
-  iconRender.Color := GetSysColor(COLOR_BTNTEXT);
-  iconRender.AddToImageList(dmMain.imgBookMark, [$3b, $3c]);
-
-  dmMain.imgBookMark.EndUpdate;
-  iconRender.Free;
-end;
-
 procedure TfMain.mnuLangClick(Sender: TObject);
 var
   idx: integer;
@@ -1540,6 +1528,8 @@ begin
   ConfigObj.WriteStrings('Recent', 'Files', MRU.Recent);
   Mru.Free;
   SynMacroRec.Free;
+  Macros.Free;
+  ScriptHandler.Free;
   FreeAndNil(EditorFactory);
   ReplaceDialog.Free;
 end;
@@ -1678,8 +1668,8 @@ begin
         1:
           CellText := TFindResult(Data^.Obj).Text;
       end;
-   else
-     CellText := EmptyStr;
+    else
+      CellText := EmptyStr;
   end;
 end;
 
@@ -1893,6 +1883,13 @@ procedure TfMain.SynMacroRecListChange(Sender: TObject);
 begin
   SynMacroRec.Macros.MacroNames(Macros.Recent);
   Macros.ShowRecentFiles;
+end;
+
+
+procedure TfMain.ScriptHandlerListChange(Sender: TObject);
+begin
+  ScriptHandler.Scripts.ScriptNames(Scripts.Recent);
+  Scripts.ShowRecentFiles;
 end;
 
 procedure TfMain.SaveConfig;
@@ -2117,6 +2114,11 @@ end;
 procedure TfMain.RecentMacroEvent(Sender: TObject; const AFileName: string; const AData: TObject);
 begin
   SynMacroRec.PlayBack(TMacro(Adata));
+end;
+
+procedure TfMain.RecentScriptEvent(Sender: TObject; const AFileName: string; const AData: TObject);
+begin
+  ScriptHandler.Execute(TScript(AData));
 end;
 
 procedure TfMain.NewEditor(Editor: TEditor);
