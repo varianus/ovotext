@@ -473,7 +473,7 @@ var
 
 implementation
 
-uses lclproc, Stringcostants, uabout, uScriptEditor, SynExportHTML;
+uses platformfocus, lclproc, Stringcostants, uabout, uScriptEditor, SynExportHTML;
 
   {$R *.lfm}
 
@@ -1014,7 +1014,7 @@ end;
 
 procedure TfMain.AppPropertiesIdle(Sender: TObject; var Done: boolean);
 begin
-  Application.SingleInstance.ServerCheckMessages;
+  // Messages are received via threaded TSimpleIPCServer.OnMessageQueued
 end;
 
 procedure TfMain.UpdateFontEverywhere;
@@ -1335,8 +1335,15 @@ begin
   finally
     Cmd.Free;
   end;
+  if WindowState = wsMinimized then
+    WindowState := wsNormal;
+  Application.Restore;
+  if Visible then
+    BringWindowToFront(Handle);
   Application.BringToFront;
   ShowOnTop;
+  if Assigned(EditorFactory) and Assigned(EditorFactory.CurrentEditor) and EditorFactory.CurrentEditor.CanFocus then
+    EditorFactory.CurrentEditor.SetFocus;
 end;
 
 procedure TfMain.FormCreate(Sender: TObject);
@@ -1351,7 +1358,6 @@ var
   HighList: TStringList;
 begin
 
-  Application.SingleInstance.OnServerReceivedParams := @ServerReceivedParams;
   MRU := TMRUMenuManager.Create(Self);
   MRU.MenuItem := mnuOpenRecent;
   MRU.OnRecentFile := @RecentFileEvent;
@@ -1470,6 +1476,9 @@ begin
   finally
     FreeAndNil(ParamList);
   end;
+
+  Application.SingleInstance.OnServerReceivedParams := @ServerReceivedParams;
+  Application.SingleInstance.ServerCheckMessages;
 
   if EditorFactory.PageCount = 0 then
     FileNew.Execute;

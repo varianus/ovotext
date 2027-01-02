@@ -40,6 +40,7 @@ type
     procedure SetID(const aID: string);
   protected
     procedure ProcessMessage(ASender: TObject);
+    procedure ProcessMessageQueued(ASender: TObject);
     function GetIsClient: Boolean; override;
     function GetIsServer: Boolean; override;
     function GetStartResult: TSingleInstanceStart; override;
@@ -59,6 +60,9 @@ type
   end;
 
 implementation
+
+uses
+  platformfocus;
 
 Resourcestring
   SErrSetSingleInstanceIDStarted = 'You cannot change the single instance ID when it''s been started.';
@@ -135,13 +139,19 @@ var
 begin
  Stl := TStringList.Create;
  try
-   stl.DelimitedText:= FServer.StringMessage;
+   stl.Text := FServer.StringMessage;
 
    if Assigned(OnServerReceivedParams) then
       OnServerReceivedParams(Self, stl);
  finally
    stl.free;
  end;
+end;
+
+procedure TSimpleSingleInstance.ProcessMessageQueued(ASender: TObject);
+begin
+  if Assigned(FServer) and Assigned(OnServerReceivedParams) then
+    while FServer.ReadMessage do ;
 end;
 
 function TSimpleSingleInstance.Start: TSingleInstanceStart;
@@ -161,10 +171,12 @@ begin
       FreeAndNil(FClient);
       FServer := TSimpleIPCServer.Create(Self);
       FServer.OnMessage:= @ProcessMessage;
+      FServer.OnMessageQueued:= @ProcessMessageQueued;
+      FServer.SynchronizeEvents:= true;
       FServer.Global:=FGlobal;
       FServer.ThreadTimeOut:=500;
       FServer.ServerID:=FID;
-      FServer.StartServer(false);
+      FServer.StartServer(true);
       Result := siServer;
     end;
   SetStartResult(Result);
@@ -172,13 +184,16 @@ end;
 
 procedure TSimpleSingleInstance.Stop;
 begin
+  if Assigned(FServer) then
+    FServer.StopServer;
   FreeAndNil(FClient);
   FreeAndNil(FServer);
 end;
 
 procedure TSimpleSingleInstance.ServerCheckMessages;
 begin
-  FServer.PeekMessage(1, true);
+  if Assigned(FServer) then
+    while FServer.ReadMessage do ;
 end;
 
 procedure TSimpleSingleInstance.ClientPostParams;
@@ -189,17 +204,21 @@ begin
   if not Assigned(FClient) then
     raise ESingleInstance.Create(SErrSingleInstanceNotClient);
 
+  AllowForegroundWindow;
+
   xSL := TStringList.Create;
   try
+    xSL.Add('');  // fake paramstr(0) to keep command line parsing consistent
     if ParamCount > 0 then
       begin
         for I := 1 to ParamCount do
           xSL.Add(ParamStr(I));
-        FClient.SendStringMessage(xSL.DelimitedText);
       end
     else
       if DefaultMessage <> EmptyStr then
-        FClient.SendStringMessage(DefaultMessage);
+        xSL.Add(DefaultMessage);
+   if xSL.Count > 1 then
+     FClient.SendStringMessage(xSL.Text);
   finally
     xSL.Free;
   end;
@@ -208,6 +227,7 @@ end;
 
 procedure TSimpleSingleInstance.ClientPostString(Message: String);
 begin
+  AllowForegroundWindow;
   FClient.SendStringMessage(Message);
 end;
 
