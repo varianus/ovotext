@@ -51,7 +51,9 @@ interface
 
 uses
   Graphics,
-  SynEditHighlighter, SynEditTypes,
+  SynEditHighlighter,
+  LazEditTextAttributes,
+  LazEditHighlighter, SynEditTypes,
   Classes;
 
 type
@@ -83,9 +85,22 @@ const
 
 type
   TSynLDRSyn = class(TSynCustomHighlighter)
+  private type
+    TSynLDRAttribute = (
+      attribColor,
+      attribComment,
+      attribFirstTri,
+      attribFourthTri,
+      attribIdentifier,
+      attribKey,
+      attribLine,
+      attribOpLine,
+      attribQuad,
+      attribSecondTri,
+      attribThirdTri,
+      attribTriangle
+    );
   private
-    fLine: PChar;
-    fLineNumber: Integer;
     fProcTable: array[#0..#255] of TProcTableProc;
     fRange: TRangeState;
     Run: LongInt;
@@ -94,18 +109,19 @@ type
     fTokenPos: Integer;
     fTokenID: TtkTokenKind;
     fIdentFuncTable: array[0 .. MaxKey] of TIdentFuncTableFunc;
-    fColorAttri: TSynHighlighterAttributes;
-    fCommentAttri: TSynHighlighterAttributes;
-    fFirstTriAttri: TSynHighlighterAttributes;
-    fFourthTriAttri: TSynHighlighterAttributes;
-    fIdentifierAttri: TSynHighlighterAttributes;
-    fKeyAttri: TSynHighlighterAttributes;
-    fLineAttri: TSynHighlighterAttributes;
-    fOpLineAttri: TSynHighlighterAttributes;
-    fQuadAttri: TSynHighlighterAttributes;
-    fSecondTriAttri: TSynHighlighterAttributes;
-    fThirdTriAttri: TSynHighlighterAttributes;
-    fTriangleAttri: TSynHighlighterAttributes;
+    fColorAttri: TLazEditHighlighterAttributes;
+    fCommentAttri: TLazEditHighlighterAttributes;
+    fFirstTriAttri: TLazEditHighlighterAttributes;
+    fFourthTriAttri: TLazEditHighlighterAttributes;
+    fIdentifierAttri: TLazEditHighlighterAttributes;
+    fKeyAttri: TLazEditHighlighterAttributes;
+    fLineAttri: TLazEditHighlighterAttributes;
+    fOpLineAttri: TLazEditHighlighterAttributes;
+    fQuadAttri: TLazEditHighlighterAttributes;
+    fSecondTriAttri: TLazEditHighlighterAttributes;
+    fThirdTriAttri: TLazEditHighlighterAttributes;
+    fTriangleAttri: TLazEditHighlighterAttributes;
+    procedure SetAttribute(AnIndex: TSynLDRAttribute; AValue: TLazEditHighlighterAttributes);
     function KeyHash(ToHash: PChar): Integer;
     function KeyComp(const aKey: string): Boolean;
     function Func83: TtkTokenKind;
@@ -123,39 +139,39 @@ type
   protected
     function GetIdentChars: TSynIdentChars; override;
     function GetSampleSource: string; override;
-    function IsFilterStored: Boolean; override;
+    function GetInitialDefaultFileFilterMask: string; override;
   public
     constructor Create(AOwner: TComponent); override;
     class function GetLanguageName: string; override;
     function GetRange: Pointer; override;
     procedure ResetRange; override;
     procedure SetRange(Value: Pointer); override;
-    function GetDefaultAttribute(Index: integer): TSynHighlighterAttributes; override;
+    function GetTokenClassAttribute(ATkClass: TLazEditTokenClass;
+      ATkDetails: TLazEditTokenDetails = []): TLazEditTextAttribute; override;
+    function GetTokenClass: TLazEditTokenClass; override;
     function GetEol: Boolean; override;
     function GetKeyWords: string;
     function GetTokenID: TtkTokenKind;
-    procedure SetLine(const NewValue: String; LineNumber: Integer); override;
+    procedure InitForScanningLine; override;
     function GetToken: String; override;
-    {$IFDEF SYN_LAZARUS}
     procedure GetTokenEx(out TokenStart: PChar; out TokenLength: integer); override;
-    {$ENDIF}
-    function GetTokenAttribute: TSynHighlighterAttributes; override;
+    function GetTokenAttribute: TLazEditTextAttribute; override;
     function GetTokenKind: integer; override;
     function GetTokenPos: Integer; override;
     procedure Next; override;
   published
-    property ColorAttri: TSynHighlighterAttributes read fColorAttri write fColorAttri;
-    property CommentAttri: TSynHighlighterAttributes read fCommentAttri write fCommentAttri;
-    property FirstTriAttri: TSynHighlighterAttributes read fFirstTriAttri write fFirstTriAttri;
-    property FourthTriAttri: TSynHighlighterAttributes read fFourthTriAttri write fFourthTriAttri;
-    property IdentifierAttri: TSynHighlighterAttributes read fIdentifierAttri write fIdentifierAttri;
-    property KeyAttri: TSynHighlighterAttributes read fKeyAttri write fKeyAttri;
-    property LineAttri: TSynHighlighterAttributes read fLineAttri write fLineAttri;
-    property OpLineAttri: TSynHighlighterAttributes read fOpLineAttri write fOpLineAttri;
-    property QuadAttri: TSynHighlighterAttributes read fQuadAttri write fQuadAttri;
-    property SecondTriAttri: TSynHighlighterAttributes read fSecondTriAttri write fSecondTriAttri;
-    property ThirdTriAttri: TSynHighlighterAttributes read fThirdTriAttri write fThirdTriAttri;
-    property TriangleAttri: TSynHighlighterAttributes read fTriangleAttri write fTriangleAttri;
+    property ColorAttri: TLazEditHighlighterAttributes index attribColor read fColorAttri write SetAttribute;
+    property CommentAttri: TLazEditHighlighterAttributes index attribComment read fCommentAttri write SetAttribute;
+    property FirstTriAttri: TLazEditHighlighterAttributes index attribFirstTri read fFirstTriAttri write SetAttribute;
+    property FourthTriAttri: TLazEditHighlighterAttributes index attribFourthTri read fFourthTriAttri write SetAttribute;
+    property IdentifierAttri: TLazEditHighlighterAttributes index attribIdentifier read fIdentifierAttri write SetAttribute;
+    property KeyAttri: TLazEditHighlighterAttributes index attribKey read fKeyAttri write SetAttribute;
+    property LineAttri: TLazEditHighlighterAttributes index attribLine read fLineAttri write SetAttribute;
+    property OpLineAttri: TLazEditHighlighterAttributes index attribOpLine read fOpLineAttri write SetAttribute;
+    property QuadAttri: TLazEditHighlighterAttributes index attribQuad read fQuadAttri write SetAttribute;
+    property SecondTriAttri: TLazEditHighlighterAttributes index attribSecondTri read fSecondTriAttri write SetAttribute;
+    property ThirdTriAttri: TLazEditHighlighterAttributes index attribThirdTri read fThirdTriAttri write SetAttribute;
+    property TriangleAttri: TLazEditHighlighterAttributes index attribTriangle read fTriangleAttri write SetAttribute;
   end;
 
 implementation
@@ -287,7 +303,7 @@ procedure TSynLDRSyn.CRProc;
 begin
   fTokenID := tkUnknown;
   inc(Run);
-  if fLine[Run] = #10 then
+  if LinePtr[Run] = #10 then
     inc(Run);
 end;
 
@@ -297,69 +313,86 @@ begin
   inc(Run);
 end;
 
+procedure TSynLDRSyn.SetAttribute(AnIndex: TSynLDRAttribute;
+  AValue: TLazEditHighlighterAttributes);
+begin
+  case AnIndex of
+    attribColor: fColorAttri.Assign(AValue);
+    attribComment: fCommentAttri.Assign(AValue);
+    attribFirstTri: fFirstTriAttri.Assign(AValue);
+    attribFourthTri: fFourthTriAttri.Assign(AValue);
+    attribIdentifier: fIdentifierAttri.Assign(AValue);
+    attribKey: fKeyAttri.Assign(AValue);
+    attribLine: fLineAttri.Assign(AValue);
+    attribOpLine: fOpLineAttri.Assign(AValue);
+    attribQuad: fQuadAttri.Assign(AValue);
+    attribSecondTri: fSecondTriAttri.Assign(AValue);
+    attribThirdTri: fThirdTriAttri.Assign(AValue);
+    attribTriangle: fTriangleAttri.Assign(AValue);
+  end;
+end;
+
 constructor TSynLDRSyn.Create(AOwner: TComponent);
 
 begin
   inherited Create(AOwner);
-  fColorAttri := TSynHighLighterAttributes.Create(SYNS_AttrColor);
+  fColorAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrColor);
   fColorAttri.Foreground := clNavy;
   AddAttribute(fColorAttri);
 
-  fCommentAttri := TSynHighLighterAttributes.Create(SYNS_AttrComment);
+  fCommentAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrComment);
   fCommentAttri.Foreground := clBlue;
   AddAttribute(fCommentAttri);
 
-  fFirstTriAttri := TSynHighLighterAttributes.Create(SYNS_AttrFirstTri);
+  fFirstTriAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrFirstTri);
   fFirstTriAttri.Foreground := RGB(206,111,73);
   AddAttribute(fFirstTriAttri);
 
-  fFourthTriAttri := TSynHighLighterAttributes.Create(SYNS_AttrFourthTri);
+  fFourthTriAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrFourthTri);
   fFourthTriAttri.Foreground := RGB(54,99,12);
   AddAttribute(fFourthTriAttri);
 
-  fIdentifierAttri := TSynHighLighterAttributes.Create(SYNS_AttrIdentifier);
+  fIdentifierAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrIdentifier);
   AddAttribute(fIdentifierAttri);
 
-  fKeyAttri := TSynHighLighterAttributes.Create(SYNS_AttrReservedWord);
+  fKeyAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrReservedWord);
   fKeyAttri.Style := [fsBold];
   AddAttribute(fKeyAttri);
 
-  fLineAttri := TSynHighLighterAttributes.Create(SYNS_AttrLine);
+  fLineAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrLine);
   fLineAttri.Foreground := clBlack;
   AddAttribute(fLineAttri);
 
-  fOpLineAttri := TSynHighLighterAttributes.Create(SYNS_AttrOpLine);
+  fOpLineAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrOpLine);
   fOpLineAttri.Foreground := clBlack;
   AddAttribute(fOpLineAttri);
 
-  fQuadAttri := TSynHighLighterAttributes.Create(SYNS_AttrQuad);
+  fQuadAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrQuad);
   fQuadAttri.Foreground := clRed;
   AddAttribute(fQuadAttri);
 
-  fSecondTriAttri := TSynHighLighterAttributes.Create(SYNS_AttrSecondTri);
+  fSecondTriAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrSecondTri);
   fSecondTriAttri.Foreground := RGB(54,99,12);
   AddAttribute(fSecondTriAttri);
 
-  fThirdTriAttri := TSynHighLighterAttributes.Create(SYNS_AttrThirdTri);
+  fThirdTriAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrThirdTri);
   fThirdTriAttri.Foreground := RGB(206,111,73);
   AddAttribute(fThirdTriAttri);
 
-  fTriangleAttri := TSynHighLighterAttributes.Create(SYNS_AttrTriangle);
+  fTriangleAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrTriangle);
   fTriangleAttri.Foreground := clBlack;
   AddAttribute(fTriangleAttri);
 
   SetAttributesOnChange(@DefHighlightChange);
   InitIdent;
   MakeMethodTables;
-  fDefaultFilter := SYNS_FilterLDraw;
   fRange := rsUnknown;
 end;
 
-procedure TSynLDRSyn.SetLine(const NewValue: String; LineNumber: Integer);
+procedure TSynLDRSyn.InitForScanningLine;
 begin
-  fLine := PChar(NewValue);
+  inherited;
   Run := 0;
-  fLineNumber := LineNumber;
   Next;
 end;
 
@@ -375,17 +408,17 @@ end;
 
 procedure TSynLDRSyn.IdentProc;
 begin
-  if FirstChar(fLine) = '0' then
+  if FirstChar(LinePtr) = '0' then
   begin
     fTokenID := tkComment;
-    while (fLine[Run] <> #10) and (fLine[Run] <> #13)
-          and (fLine[Run] <> #0) do inc(Run);
+    while (LinePtr[Run] <> #10) and (LinePtr[Run] <> #13)
+          and (LinePtr[Run] <> #0) do inc(Run);
   end
   else
   begin
-    fTokenID := IdentKind((fLine + Run));
+    fTokenID := IdentKind((LinePtr + Run));
   inc(Run, fStringLen);
-  while Identifiers[fLine[Run]] do
+  while Identifiers[LinePtr[Run]] do
     Inc(Run);
   end;
 end;
@@ -418,10 +451,10 @@ procedure TSynLDRSyn.Number1Proc;
   end;
 
 begin
-  case ArgNumber(fLine) of
+  case ArgNumber(LinePtr) of
   
     1: begin
-         case fLine[Run] of
+         case LinePtr[Run] of
            '0': fTokenID := tkComment;
            '1': fTokenID := tkIdentifier;
            '2': fTokenID := tkLine;
@@ -430,20 +463,20 @@ begin
            '5': fTokenID := tkOpLine;
          end;
        end; 
-    2: if FirstChar(fLine) <> '0' then fTokenID := tkColor 
+    2: if FirstChar(LinePtr) <> '0' then fTokenID := tkColor 
          else fTokenID := tkComment; 
-    3..5: if FirstChar(fLine) <> '0' then fTokenID := tkFirstTri
+    3..5: if FirstChar(LinePtr) <> '0' then fTokenID := tkFirstTri
             else fTokenID := tkComment; 
-    6..8: if FirstChar(fLine) <> '0' then fTokenID := tkSecondTri
+    6..8: if FirstChar(LinePtr) <> '0' then fTokenID := tkSecondTri
             else fTokenID := tkComment; 
-    9..11: if FirstChar(fLine) <> '0' then fTokenID := tkThirdTri
+    9..11: if FirstChar(LinePtr) <> '0' then fTokenID := tkThirdTri
              else fTokenID := tkComment; 
-    12..14: if FirstChar(fLine) <> '0' then fTokenID := tkFourthTri
+    12..14: if FirstChar(LinePtr) <> '0' then fTokenID := tkFourthTri
              else fTokenID := tkComment; 
     else
       fTokenID := tkIdentifier;
   end;
-  while FLine[Run] in ['0'..'9', '.'] do inc(Run);
+  while LinePtr[Run] in ['0'..'9', '.'] do inc(Run);
 end;
 
 procedure TSynLDRSyn.UnknownProc;
@@ -455,15 +488,27 @@ end;
 procedure TSynLDRSyn.Next;
 begin
   fTokenPos := Run;
-  fProcTable[fLine[Run]];
+  fProcTable[LinePtr[Run]];
 end;
 
-function TSynLDRSyn.GetDefaultAttribute(Index :integer) :TSynHighlighterAttributes;
+function TSynLDRSyn.GetTokenClass: TLazEditTokenClass;
 begin
-  case Index of
-    SYN_ATTR_COMMENT    : Result := fCommentAttri;
-    SYN_ATTR_IDENTIFIER : Result := fIdentifierAttri;
-    SYN_ATTR_KEYWORD    : Result := fKeyAttri;
+  case fTokenID of
+    tkComment: Result := tcComment;
+    tkIdentifier: Result := tcIdentifier;
+    tkKey: Result := tcKeyword;
+  else
+    Result := tcUnknown;
+  end;
+end;
+
+function TSynLDRSyn.GetTokenClassAttribute(ATkClass: TLazEditTokenClass;
+  ATkDetails: TLazEditTokenDetails): TLazEditTextAttribute;
+begin
+  case ATkClass of
+    tcComment: Result := fCommentAttri;
+    tcIdentifier: Result := fIdentifierAttri;
+    tcKeyword: Result := fKeyAttri;
   else
     Result := nil;
   end;
@@ -485,23 +530,21 @@ var
   Len: LongInt;
 begin
   Len := Run - fTokenPos;
-  SetString(Result, (FLine + fTokenPos), Len);
+  SetString(Result, (LinePtr + fTokenPos), Len);
 end;
 
-{$IFDEF SYN_LAZARUS}
 procedure TSynLDRSyn.GetTokenEx(out TokenStart :PChar; out TokenLength :integer);
 begin
   TokenLength := Run - fTokenPos;
-  TokenStart  := FLine + fTokenPos;
+  TokenStart  := LinePtr + fTokenPos;
 end;
-{$ENDIF}
 
 function TSynLDRSyn.GetTokenID: TtkTokenKind;
 begin
   Result := fTokenId;
 end;
 
-function TSynLDRSyn.GetTokenAttribute :TSynHighlighterAttributes;
+function TSynLDRSyn.GetTokenAttribute :TLazEditTextAttribute;
 begin
   case GetTokenID of
     tkColor: Result := fColorAttri;
@@ -550,9 +593,9 @@ begin
             '5 16 0 0 0 1 1 1 2 2 2 3 3 3';
 end;
 
-function TSynLDRSyn.IsFilterStored: Boolean;
+function TSynLDRSyn.GetInitialDefaultFileFilterMask: string;
 begin
-  Result := fDefaultFilter <> SYNS_FilterLDraw;
+  Result := SYNS_FilterLDraw;
 end;
 
 class function TSynLDRSyn.GetLanguageName: string;

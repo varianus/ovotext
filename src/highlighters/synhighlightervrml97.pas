@@ -70,6 +70,8 @@ uses
   Graphics,
   SynEditTypes,
   SynEditHighlighter,
+  LazEditTextAttributes,
+  LazEditHighlighter,
 {$ENDIF}
   SysUtils,
   Classes;
@@ -115,11 +117,39 @@ type
 
 type
   TSynVrml97Syn = class(TSynCustomHighLighter)
+  private type
+    TSynVrml97Attribute = (
+      attribNonReservedKey,
+      attribNumber,
+      attribSpace,
+      attribString,
+      attribSymbol,
+      attribComment,
+      attribIdentifier,
+      attribEcmaScriptKey,
+      attribEcmaScriptEvent,
+      attribVrmlAppearance,
+      attribVrmlAttribute,
+      attribVrmlDefinition,
+      attribVrmlEvent,
+      attribVrmlGrouping,
+      attribVrmlInterpolator,
+      attribVrmlLight,
+      attribVrmlNode,
+      attribVrmlParameter,
+      attribVrmlproto,
+      attribVrmlSensor,
+      attribVrmlShape,
+      attribVrmlShape_Hint,
+      attribVrmlTime_dependent,
+      attribVrmlViewpoint,
+      attribVrmlWorldInfo,
+      attribX3DDocType,
+      attribX3DHeader
+    );
   private
     fRange :TRangeState;
     isDoctype :boolean;
-    fLine :PChar;
-    fLineNumber :Integer;
     fProcTable :array[#0..#255] of TProcTableProc;
     Run :LongInt;
     fStringLen :Integer;
@@ -127,34 +157,35 @@ type
     fTokenPos :Integer;
     FTokenID :TtkTokenKind;
     fIdentFuncTable :array[0..354] of TIdentFuncTableFunc;
-    fCommentAttri :TSynHighlighterAttributes;
-    fIdentifierAttri :TSynHighlighterAttributes;
-    fKeyAttri :TSynHighlighterAttributes;
-    fNonReservedKeyAttri :TSynHighlighterAttributes;
-    fEventAttri :TSynHighlighterAttributes;
-    fNumberAttri :TSynHighlighterAttributes;
-    fSpaceAttri :TSynHighlighterAttributes;
-    fStringAttri :TSynHighlighterAttributes;
-    fSymbolAttri :TSynHighlighterAttributes;
+    fCommentAttri :TLazEditHighlighterAttributes;
+    fIdentifierAttri :TLazEditHighlighterAttributes;
+    fKeyAttri :TLazEditHighlighterAttributes;
+    fNonReservedKeyAttri :TLazEditHighlighterAttributes;
+    fEventAttri :TLazEditHighlighterAttributes;
+    fNumberAttri :TLazEditHighlighterAttributes;
+    fSpaceAttri :TLazEditHighlighterAttributes;
+    fStringAttri :TLazEditHighlighterAttributes;
+    fSymbolAttri :TLazEditHighlighterAttributes;
 
-    fVrmlAppearanceAttri :TSynHighlighterAttributes;
-    fVrmlAttributeAttri :TSynHighlighterAttributes;
-    fVrmlDefinitionAttri :TSynHighlighterAttributes;
-    fVrmlEventAttri :TSynHighlighterAttributes;
-    fVrmlGroupingAttri :TSynHighlighterAttributes;
-    fVrmlInterpolatorAttri :TSynHighlighterAttributes;
-    fVrmlLightAttri :TSynHighlighterAttributes;
-    fVrmlNodeAttri :TSynHighlighterAttributes;
-    fVrmlParameterAttri :TSynHighlighterAttributes;
-    fVrmlprotoAttri :TSynHighlighterAttributes;
-    fVrmlSensorAttri :TSynHighlighterAttributes;
-    fVrmlShapeAttri :TSynHighlighterAttributes;
-    fVrmlShape_HintAttri :TSynHighlighterAttributes;
-    fVrmlTime_dependentAttri :TSynHighlighterAttributes;
-    fVrmlViewpointAttri :TSynHighlighterAttributes;
-    fVrmlWorldInfoAttri :TSynHighlighterAttributes;
-    fX3DDocTypeAttri :TSynHighlighterAttributes;
-    fX3DHeaderAttri :TSynHighlighterAttributes;
+    fVrmlAppearanceAttri :TLazEditHighlighterAttributes;
+    fVrmlAttributeAttri :TLazEditHighlighterAttributes;
+    fVrmlDefinitionAttri :TLazEditHighlighterAttributes;
+    fVrmlEventAttri :TLazEditHighlighterAttributes;
+    fVrmlGroupingAttri :TLazEditHighlighterAttributes;
+    fVrmlInterpolatorAttri :TLazEditHighlighterAttributes;
+    fVrmlLightAttri :TLazEditHighlighterAttributes;
+    fVrmlNodeAttri :TLazEditHighlighterAttributes;
+    fVrmlParameterAttri :TLazEditHighlighterAttributes;
+    fVrmlprotoAttri :TLazEditHighlighterAttributes;
+    fVrmlSensorAttri :TLazEditHighlighterAttributes;
+    fVrmlShapeAttri :TLazEditHighlighterAttributes;
+    fVrmlShape_HintAttri :TLazEditHighlighterAttributes;
+    fVrmlTime_dependentAttri :TLazEditHighlighterAttributes;
+    fVrmlViewpointAttri :TLazEditHighlighterAttributes;
+    fVrmlWorldInfoAttri :TLazEditHighlighterAttributes;
+    fX3DDocTypeAttri :TLazEditHighlighterAttributes;
+    fX3DHeaderAttri :TLazEditHighlighterAttributes;
+    procedure SetAttribute(AnIndex: TSynVrml97Attribute; AValue: TLazEditHighlighterAttributes);
 
     function KeyHash(ToHash :PChar) :Integer;
     function KeyComp(const aKey :string) :Boolean;
@@ -408,56 +439,55 @@ type
   protected
     function GetIdentChars :TSynIdentChars; override;
     function GetSampleSource :string; override;
-    function IsFilterStored: Boolean; override;
+    function GetInitialDefaultFileFilterMask: string; override;
   public
     class function GetLanguageName :string; override;
   public
     constructor Create(AOwner :TComponent); override;
-    function GetDefaultAttribute(Index :integer) :TSynHighlighterAttributes;
-      override;
+    function GetTokenClassAttribute(ATkClass: TLazEditTokenClass;
+      ATkDetails: TLazEditTokenDetails = []): TLazEditTextAttribute; override;
+    function GetTokenClass: TLazEditTokenClass; override;
     function GetEol :Boolean; override;
     function GetRange :Pointer; override;
     function GetTokenID :TtkTokenKind;
-    procedure SetLine(const NewValue :string; LineNumber :Integer); override;
+    procedure InitForScanningLine; override;
     function GetToken :string; override;
-    {$IFDEF SYN_LAZARUS}
     procedure GetTokenEx(out TokenStart: PChar; out TokenLength: integer); override;
-    {$ENDIF}
-    function GetTokenAttribute :TSynHighlighterAttributes; override;
+    function GetTokenAttribute: TLazEditTextAttribute; override;
     function GetTokenKind :integer; override;
     function GetTokenPos :Integer; override;
     procedure Next; override;
     procedure SetRange(Value :Pointer); override;
     procedure ResetRange; override;
   published
-    property NonReservedKeyAttri :TSynHighlighterAttributes read fNonReservedKeyAttri write fNonReservedKeyAttri;
-    property NumberAttri :TSynHighlighterAttributes read fNumberAttri write fNumberAttri;
-    property SpaceAttri :TSynHighlighterAttributes read fSpaceAttri write fSpaceAttri;
-    property StringAttri :TSynHighlighterAttributes read fStringAttri write fStringAttri;
-    property SymbolAttri :TSynHighlighterAttributes read fSymbolAttri write fSymbolAttri;
-    property CommentAttri :TSynHighlighterAttributes read fCommentAttri write fCommentAttri;
-    property IdentifierAttri :TSynHighlighterAttributes read fIdentifierAttri write fIdentifierAttri;
-    property EcmaScriptKeyAttri :TSynHighlighterAttributes read fKeyAttri write fKeyAttri;
-    property EcmaScriptEventAttri :TSynHighlighterAttributes read fEventAttri write fEventAttri;
+    property NonReservedKeyAttri: TLazEditHighlighterAttributes index attribNonReservedKey read fNonReservedKeyAttri write SetAttribute;
+    property NumberAttri: TLazEditHighlighterAttributes index attribNumber read fNumberAttri write SetAttribute;
+    property SpaceAttri: TLazEditHighlighterAttributes index attribSpace read fSpaceAttri write SetAttribute;
+    property StringAttri: TLazEditHighlighterAttributes index attribString read fStringAttri write SetAttribute;
+    property SymbolAttri: TLazEditHighlighterAttributes index attribSymbol read fSymbolAttri write SetAttribute;
+    property CommentAttri: TLazEditHighlighterAttributes index attribComment read fCommentAttri write SetAttribute;
+    property IdentifierAttri: TLazEditHighlighterAttributes index attribIdentifier read fIdentifierAttri write SetAttribute;
+    property EcmaScriptKeyAttri: TLazEditHighlighterAttributes index attribEcmaScriptKey read fKeyAttri write SetAttribute;
+    property EcmaScriptEventAttri: TLazEditHighlighterAttributes index attribEcmaScriptEvent read fEventAttri write SetAttribute;
 
-    property VrmlAppearanceAttri :TSynHighlighterAttributes read fVrmlAppearanceAttri write fVrmlAppearanceAttri;
-    property VrmlAttributeAttri :TSynHighlighterAttributes read fVrmlAttributeAttri write fVrmlAttributeAttri;
-    property VrmlDefinitionAttri :TSynHighlighterAttributes read fVrmlDefinitionAttri write fVrmlDefinitionAttri;
-    property VrmlEventAttri :TSynHighlighterAttributes read fVrmlEventAttri write fVrmlEventAttri;
-    property VrmlGroupingAttri :TSynHighlighterAttributes read fVrmlGroupingAttri write fVrmlGroupingAttri;
-    property VrmlInterpolatorAttri :TSynHighlighterAttributes read fVrmlInterpolatorAttri write fVrmlInterpolatorAttri;
-    property VrmlLightAttri :TSynHighlighterAttributes read fVrmlLightAttri write fVrmlLightAttri;
-    property VrmlNodeAttri :TSynHighlighterAttributes read fVrmlNodeAttri write fVrmlNodeAttri;
-    property VrmlParameterAttri :TSynHighlighterAttributes read fVrmlParameterAttri write fVrmlParameterAttri;
-    property VrmlprotoAttri :TSynHighlighterAttributes read fVrmlprotoAttri write fVrmlprotoAttri;
-    property VrmlSensorAttri :TSynHighlighterAttributes read fVrmlSensorAttri write fVrmlSensorAttri;
-    property VrmlShapeAttri :TSynHighlighterAttributes read fVrmlShapeAttri write fVrmlShapeAttri;
-    property VrmlShape_HintAttri :TSynHighlighterAttributes read fVrmlShape_HintAttri write fVrmlShape_HintAttri;
-    property VrmlTime_dependentAttri :TSynHighlighterAttributes read fVrmlTime_dependentAttri write fVrmlTime_dependentAttri;
-    property VrmlViewpointAttri :TSynHighlighterAttributes read fVrmlViewpointAttri write fVrmlViewpointAttri;
-    property VrmlWorldInfoAttri :TSynHighlighterAttributes read fVrmlWorldInfoAttri write fVrmlWorldInfoAttri;
-    property X3DDocTypeAttri :TSynHighlighterAttributes read fX3DDocTypeAttri write fX3DDocTypeAttri;
-    property X3DHeaderAttri :TSynHighlighterAttributes read fX3DHeaderAttri write fX3DHeaderAttri;
+    property VrmlAppearanceAttri: TLazEditHighlighterAttributes index attribVrmlAppearance read fVrmlAppearanceAttri write SetAttribute;
+    property VrmlAttributeAttri: TLazEditHighlighterAttributes index attribVrmlAttribute read fVrmlAttributeAttri write SetAttribute;
+    property VrmlDefinitionAttri: TLazEditHighlighterAttributes index attribVrmlDefinition read fVrmlDefinitionAttri write SetAttribute;
+    property VrmlEventAttri: TLazEditHighlighterAttributes index attribVrmlEvent read fVrmlEventAttri write SetAttribute;
+    property VrmlGroupingAttri: TLazEditHighlighterAttributes index attribVrmlGrouping read fVrmlGroupingAttri write SetAttribute;
+    property VrmlInterpolatorAttri: TLazEditHighlighterAttributes index attribVrmlInterpolator read fVrmlInterpolatorAttri write SetAttribute;
+    property VrmlLightAttri: TLazEditHighlighterAttributes index attribVrmlLight read fVrmlLightAttri write SetAttribute;
+    property VrmlNodeAttri: TLazEditHighlighterAttributes index attribVrmlNode read fVrmlNodeAttri write SetAttribute;
+    property VrmlParameterAttri: TLazEditHighlighterAttributes index attribVrmlParameter read fVrmlParameterAttri write SetAttribute;
+    property VrmlprotoAttri: TLazEditHighlighterAttributes index attribVrmlproto read fVrmlprotoAttri write SetAttribute;
+    property VrmlSensorAttri: TLazEditHighlighterAttributes index attribVrmlSensor read fVrmlSensorAttri write SetAttribute;
+    property VrmlShapeAttri: TLazEditHighlighterAttributes index attribVrmlShape read fVrmlShapeAttri write SetAttribute;
+    property VrmlShape_HintAttri: TLazEditHighlighterAttributes index attribVrmlShape_Hint read fVrmlShape_HintAttri write SetAttribute;
+    property VrmlTime_dependentAttri: TLazEditHighlighterAttributes index attribVrmlTime_dependent read fVrmlTime_dependentAttri write SetAttribute;
+    property VrmlViewpointAttri: TLazEditHighlighterAttributes index attribVrmlViewpoint read fVrmlViewpointAttri write SetAttribute;
+    property VrmlWorldInfoAttri: TLazEditHighlighterAttributes index attribVrmlWorldInfo read fVrmlWorldInfoAttri write SetAttribute;
+    property X3DDocTypeAttri: TLazEditHighlighterAttributes index attribX3DDocType read fX3DDocTypeAttri write SetAttribute;
+    property X3DHeaderAttri: TLazEditHighlighterAttributes index attribX3DHeader read fX3DHeaderAttri write SetAttribute;
   end;
 
 implementation
@@ -4293,167 +4323,201 @@ begin
     Result := tkIdentifier;
 end;
 
+procedure TSynVrml97Syn.SetAttribute(AnIndex: TSynVrml97Attribute;
+  AValue: TLazEditHighlighterAttributes);
+begin
+  case AnIndex of
+    attribNonReservedKey: fNonReservedKeyAttri.Assign(AValue);
+    attribNumber: fNumberAttri.Assign(AValue);
+    attribSpace: fSpaceAttri.Assign(AValue);
+    attribString: fStringAttri.Assign(AValue);
+    attribSymbol: fSymbolAttri.Assign(AValue);
+    attribComment: fCommentAttri.Assign(AValue);
+    attribIdentifier: fIdentifierAttri.Assign(AValue);
+    attribEcmaScriptKey: fKeyAttri.Assign(AValue);
+    attribEcmaScriptEvent: fEventAttri.Assign(AValue);
+    attribVrmlAppearance: fVrmlAppearanceAttri.Assign(AValue);
+    attribVrmlAttribute: fVrmlAttributeAttri.Assign(AValue);
+    attribVrmlDefinition: fVrmlDefinitionAttri.Assign(AValue);
+    attribVrmlEvent: fVrmlEventAttri.Assign(AValue);
+    attribVrmlGrouping: fVrmlGroupingAttri.Assign(AValue);
+    attribVrmlInterpolator: fVrmlInterpolatorAttri.Assign(AValue);
+    attribVrmlLight: fVrmlLightAttri.Assign(AValue);
+    attribVrmlNode: fVrmlNodeAttri.Assign(AValue);
+    attribVrmlParameter: fVrmlParameterAttri.Assign(AValue);
+    attribVrmlproto: fVrmlprotoAttri.Assign(AValue);
+    attribVrmlSensor: fVrmlSensorAttri.Assign(AValue);
+    attribVrmlShape: fVrmlShapeAttri.Assign(AValue);
+    attribVrmlShape_Hint: fVrmlShape_HintAttri.Assign(AValue);
+    attribVrmlTime_dependent: fVrmlTime_dependentAttri.Assign(AValue);
+    attribVrmlViewpoint: fVrmlViewpointAttri.Assign(AValue);
+    attribVrmlWorldInfo: fVrmlWorldInfoAttri.Assign(AValue);
+    attribX3DDocType: fX3DDocTypeAttri.Assign(AValue);
+    attribX3DHeader: fX3DHeaderAttri.Assign(AValue);
+  end;
+end;
+
 constructor TSynVrml97Syn.Create(AOwner :TComponent);
 begin
   inherited Create(AOwner);
   isDoctype := false;
-  fCommentAttri := TSynHighlighterAttributes.Create(SYNS_AttrComment);
+  fCommentAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrComment);
   fCommentAttri.Style := [fsItalic];
   fCommentAttri.Foreground := clNavy;
   fCommentAttri.Background := clGray;
   AddAttribute(fCommentAttri);
 
-  fIdentifierAttri := TSynHighlighterAttributes.Create(SYNS_AttrIdentifier);
+  fIdentifierAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrIdentifier);
   fIdentifierAttri.Style := [];
   fIdentifierAttri.Foreground := clNavy;
   fIdentifierAttri.Background := clWhite;
   AddAttribute(fIdentifierAttri);
 
-  fKeyAttri := TSynHighlighterAttributes.Create(SYNS_AttrReservedWord);
+  fKeyAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrReservedWord);
   fKeyAttri.Style := [fsBold];
   fKeyAttri.Foreground := clRed;
   fKeyAttri.Background := clWhite;
   AddAttribute(fKeyAttri);
 
-  fNonReservedKeyAttri := TSynHighlighterAttributes.Create(SYNS_AttrNonReservedKeyword);
+  fNonReservedKeyAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrNonReservedKeyword);
   fNonReservedKeyAttri.Style := [fsItalic];
   fNonReservedKeyAttri.Foreground := clBlack;
   fNonReservedKeyAttri.Background := clWhite;
   AddAttribute(fNonReservedKeyAttri);
 
-  fEventAttri := TSynHighlighterAttributes.Create(SYNS_AttrEvent);
+  fEventAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrEvent);
   fEventAttri.Style := [fsItalic];
   fEventAttri.Foreground := clNavy;
   fEventAttri.Background := clWhite;
   AddAttribute(fEventAttri);
 
-  fNumberAttri := TSynHighlighterAttributes.Create(SYNS_AttrNumber);
+  fNumberAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrNumber);
   fEventAttri.Style := [fsItalic];
   fEventAttri.Foreground := clNavy;
   fEventAttri.Background := clWhite;
   AddAttribute(fNumberAttri);
 
-  fSpaceAttri := TSynHighlighterAttributes.Create(SYNS_AttrSpace);
+  fSpaceAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrSpace);
   fSpaceAttri.Style := [fsItalic];
   fSpaceAttri.Foreground := clNavy;
   fSpaceAttri.Background := clWhite;
   AddAttribute(fSpaceAttri);
 
-  fStringAttri := TSynHighlighterAttributes.Create(SYNS_AttrString);
+  fStringAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrString);
   fStringAttri.Style := [fsItalic];
   fStringAttri.Foreground := clNavy;
   fStringAttri.Background := clWhite;
   AddAttribute(fStringAttri);
 
-  fSymbolAttri := TSynHighlighterAttributes.Create(SYNS_AttrSymbol);
+  fSymbolAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrSymbol);
   fSymbolAttri.Style := [fsItalic];
   fSymbolAttri.Foreground := clNavy;
   fSymbolAttri.Background := clWhite;
   AddAttribute(fSymbolAttri);
   //-- vrml
-  fVrmlAppearanceAttri := TSynHighlighterAttributes.Create(SYNS_AttrVrmlAppearance);
+  fVrmlAppearanceAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrVrmlAppearance);
   fVrmlAppearanceAttri.Style := [fsItalic];
   fVrmlAppearanceAttri.Foreground := clNavy;
   fVrmlAppearanceAttri.Background := clWhite;
   AddAttribute(fVrmlAppearanceAttri);
 
-  fVrmlAttributeAttri := TSynHighlighterAttributes.Create(SYNS_AttrVrmlAttribute);
+  fVrmlAttributeAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrVrmlAttribute);
   fVrmlAttributeAttri.Style := [fsItalic];
   fVrmlAttributeAttri.Foreground := clNavy;
   fVrmlAttributeAttri.Background := clGray;
   AddAttribute(fVrmlAttributeAttri);
 
-  fVrmlDefinitionAttri := TSynHighlighterAttributes.Create(SYNS_AttrVrmlDefinition);
+  fVrmlDefinitionAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrVrmlDefinition);
   fVrmlDefinitionAttri.Style := [fsItalic];
   fVrmlDefinitionAttri.Foreground := clNavy;
   fVrmlDefinitionAttri.Background := clRed;
   AddAttribute(fVrmlDefinitionAttri);
 
-  fVrmlEventAttri := TSynHighlighterAttributes.Create(SYNS_AttrVrmlEvent);
+  fVrmlEventAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrVrmlEvent);
   fVrmlEventAttri.Style := [fsBold];
   fVrmlEventAttri.Foreground := clRed;
   fVrmlEventAttri.Background := clWhite;
   AddAttribute(fVrmlEventAttri);
 
-  fVrmlGroupingAttri := TSynHighlighterAttributes.Create(SYNS_AttrVrmlGrouping);
+  fVrmlGroupingAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrVrmlGrouping);
   fVrmlGroupingAttri.Style := [fsBold];
   fVrmlGroupingAttri.Foreground := clNavy;
   fVrmlGroupingAttri.Background := clWhite;
   AddAttribute(fVrmlGroupingAttri);
 
-  fVrmlInterpolatorAttri := TSynHighlighterAttributes.Create(SYNS_AttrVrmlInterpolator);
+  fVrmlInterpolatorAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrVrmlInterpolator);
   fVrmlInterpolatorAttri.Style := [fsItalic];
   fVrmlInterpolatorAttri.Foreground := clLime;
   fVrmlInterpolatorAttri.Background := clWhite;
   AddAttribute(fVrmlInterpolatorAttri);
 
-  fVrmlLightAttri := TSynHighlighterAttributes.Create(SYNS_AttrVrmlLight);
+  fVrmlLightAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrVrmlLight);
   fVrmlLightAttri.Style := [fsItalic];
   fVrmlLightAttri.Foreground := clTeal;
   fVrmlLightAttri.Background := clWhite;
   AddAttribute(fVrmlLightAttri);
 
-  fVrmlNodeAttri := TSynHighlighterAttributes.Create(SYNS_AttrVrmlNode);
+  fVrmlNodeAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrVrmlNode);
   fVrmlNodeAttri.Style := [fsItalic, fsBold];
   fVrmlNodeAttri.Foreground := clGreen;
   fVrmlNodeAttri.Background := clWhite;
   AddAttribute(fVrmlNodeAttri);
 
-  fVrmlParameterAttri := TSynHighlighterAttributes.Create(SYNS_AttrVrmlParameter);
+  fVrmlParameterAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrVrmlParameter);
   fVrmlParameterAttri.Style := [fsBold];
   fVrmlParameterAttri.Foreground := $F0CAA6; //clSkyBlue
   fVrmlParameterAttri.Background := clWhite;
   AddAttribute(fVrmlParameterAttri);
 
-  fVrmlprotoAttri := TSynHighlighterAttributes.Create(SYNS_AttrVrmlProto);
+  fVrmlprotoAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrVrmlProto);
   fVrmlprotoAttri.Style := [fsBold];
   fVrmlprotoAttri.Foreground := clRed;
   fVrmlprotoAttri.Background := clWhite;
   AddAttribute(fVrmlprotoAttri);
 
-  fVrmlSensorAttri := TSynHighlighterAttributes.Create(SYNS_AttrVrmlSensor);
+  fVrmlSensorAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrVrmlSensor);
   fVrmlSensorAttri.Style := [fsBold];
   fVrmlSensorAttri.Foreground := clOlive;
   fVrmlSensorAttri.Background := clWhite;
   AddAttribute(fVrmlSensorAttri);
 
-  fVrmlShapeAttri := TSynHighlighterAttributes.Create(SYNS_AttrVrmlShape);
+  fVrmlShapeAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrVrmlShape);
   fVrmlShapeAttri.Style := [fsBold];
   fVrmlShapeAttri.Foreground := clPurple;
   fVrmlShapeAttri.Background := clWhite;
   AddAttribute(fVrmlShapeAttri);
 
-  fVrmlShape_HintAttri := TSynHighlighterAttributes.Create(SYNS_AttrVrmlShape_Hint);
+  fVrmlShape_HintAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrVrmlShape_Hint);
   fVrmlShape_HintAttri.Style := [fsItalic];
   fVrmlShape_HintAttri.Foreground := clPurple;
   fVrmlShape_HintAttri.Background := clWhite;
   AddAttribute(fVrmlShape_HintAttri);
 
-  fVrmlTime_dependentAttri := TSynHighlighterAttributes.Create(SYNS_AttrVrmlTime_dependent);
+  fVrmlTime_dependentAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrVrmlTime_dependent);
   fVrmlTime_dependentAttri.Style := [fsItalic];
   fVrmlTime_dependentAttri.Foreground := clOlive;
   fVrmlTime_dependentAttri.Background := clWhite;
   AddAttribute(fVrmlTime_dependentAttri);
 
-  fVrmlViewpointAttri := TSynHighlighterAttributes.Create(SYNS_AttrVrmlViewpoint);
+  fVrmlViewpointAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrVrmlViewpoint);
   fVrmlViewpointAttri.Style := [fsItalic];
   fVrmlViewpointAttri.Foreground := clGreen;
   fVrmlViewpointAttri.Background := clWhite;
   AddAttribute(fVrmlViewpointAttri);
 
-  fVrmlWorldInfoAttri := TSynHighlighterAttributes.Create(SYNS_AttrVrmlWorldInfo);
+  fVrmlWorldInfoAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrVrmlWorldInfo);
   fVrmlWorldInfoAttri.Style := [fsItalic];
   fVrmlWorldInfoAttri.Foreground := clMaroon;
   fVrmlWorldInfoAttri.Background := clWhite;
   AddAttribute(fVrmlWorldInfoAttri);
 
-  fX3DDocTypeAttri := TSynHighLighterAttributes.Create(SYNS_AttrX3DDocType);
+  fX3DDocTypeAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrX3DDocType);
   fX3DDocTypeAttri.Style := [fsItalic];
   fX3DDocTypeAttri.Foreground := clMaroon;
   fX3DDocTypeAttri.Background := clWhite;
   AddAttribute(fX3DDocTypeAttri);
 
-  fX3DHeaderAttri := TSynHighLighterAttributes.Create(SYNS_AttrX3DHeader);
+  fX3DHeaderAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrX3DHeader);
   fX3DHeaderAttri.Style := [fsItalic];
   fX3DHeaderAttri.Foreground := clMaroon;
   fX3DHeaderAttri.Background := clWhite;
@@ -4462,23 +4526,19 @@ begin
   SetAttributesOnChange({$IFDEF FPC}@{$ENDIF}DefHighlightChange);
   InitIdent;
   MakeMethodTables;
-  fDefaultFilter := SYNS_FilterVrml97;
   fRange := rsNormalText;
 end;
 
-{$IFDEF SYN_LAZARUS}
 procedure TSynVrml97Syn.GetTokenEx(out TokenStart: PChar; out TokenLength: integer);
 begin
   TokenLength := Run - fTokenPos;
-  TokenStart  := FLine + fTokenPos;
+  TokenStart  := LinePtr + fTokenPos;
 end;
-{$ENDIF}
 
-procedure TSynVrml97Syn.SetLine(const NewValue :string; LineNumber :Integer);
+procedure TSynVrml97Syn.InitForScanningLine;
 begin
-  fLine := PChar(NewValue);
+  inherited;
   Run := 0;
-  fLineNumber := LineNumber;
   Next;
 end;
 
@@ -4517,7 +4577,7 @@ procedure TSynVrml97Syn.AndSymbolProc;
 begin
   fTokenID := tkSymbol;
   inc(Run);
-  if fLine[Run] in ['=', '&'] then inc(Run);
+  if LinePtr[Run] in ['=', '&'] then inc(Run);
 end;
 
 function TSynVrml97Syn.NextTokenIs(T :string) :Boolean;
@@ -4527,7 +4587,7 @@ begin
   Result := True;
   Len := Length(T);
   for I := 1 to Len do
-    if (fLine[Run + I] <> T[I]) then
+    if (LinePtr[Run + I] <> T[I]) then
       begin
         Result := False;
         Break;
@@ -4536,7 +4596,7 @@ end;
 
 procedure TSynVrml97Syn.InCommentProc;
 begin
-  if (fLine[Run + 1] = '-') and (fLine[Run + 2] = '-') then
+  if (LinePtr[Run + 1] = '-') and (LinePtr[Run + 2] = '-') then
     begin
       Inc(Run);
       fTokenID := tkComment;
@@ -4544,27 +4604,27 @@ begin
       Inc(Run, 2);
       repeat
         Inc(Run);
-        if (fLine[Run] = '-') and (fLine[Run + 1] = '-') then
+        if (LinePtr[Run] = '-') and (LinePtr[Run + 1] = '-') then
           begin
             fRange := rsNormalText;
             Inc(Run, 2);
             break;
           end;
-      until fLine[Run] in [#0, #10, #13];
+      until LinePtr[Run] in [#0, #10, #13];
       Exit;
     end;
 end;
 
 procedure TSynVrml97Syn.DiesisCommentProc;
 begin
-  if fLine[Run] = #0 then
+  if LinePtr[Run] = #0 then
     fTokenID := tkNull
   else
     begin
       fTokenID := tkComment;
       repeat
         inc(Run);
-      until fLine[Run] in [#0, #10, #13];
+      until LinePtr[Run] in [#0, #10, #13];
     end;
 end;
 
@@ -4578,7 +4638,7 @@ end;
 
 procedure TSynVrml97Syn.X3DHeaderProc;
 begin
-  case fLine[Run] of
+  case LinePtr[Run] of
     #0 :NullProc;
     #10 :LFProc;
     #13 :CRProc;
@@ -4586,15 +4646,15 @@ begin
       begin
         fTokenID := tkX3DHeader;
         repeat
-          if (fLine[Run] = '?') then
+          if (LinePtr[Run] = '?') then
             begin
               Inc(Run, 1);
               fRange := rsNormalText;
               Break;
             end;
-          if not (fLine[Run] in [#0, #10, #13]) then
+          if not (LinePtr[Run] in [#0, #10, #13]) then
             Inc(Run);
-        until fLine[Run] in [#0, #10, #13];
+        until LinePtr[Run] in [#0, #10, #13];
       end;
   end;
 end;
@@ -4620,7 +4680,7 @@ end;
 
 procedure TSynVrml97Syn.X3DDocTypeProc;
 begin
-  case fLine[Run] of
+  case LinePtr[Run] of
     #0 :NullProc;
     #10 :LFProc;
     #13 :CRProc;
@@ -4628,37 +4688,37 @@ begin
       begin
         fTokenID := tkX3DDocType;
         repeat
-          if (fLine[Run + 1] = '>') then
+          if (LinePtr[Run + 1] = '>') then
             begin
               Inc(Run, 1);
               fRange := rsNormalText;
               Break;
             end;
-          if not (fLine[Run] in [#0, #10, #13]) then
+          if not (LinePtr[Run] in [#0, #10, #13]) then
             Inc(Run);
-        until fLine[Run] in [#0, #10, #13];
+        until LinePtr[Run] in [#0, #10, #13];
       end;
   end;
 end;
 
 procedure TSynVrml97Syn.CommentProc;
 begin
-  if fLine[Run] = #0 then
+  if LinePtr[Run] = #0 then
     fTokenID := tkNull
   else
     begin
       fTokenID := tkComment;
       repeat
-        if ((fLine[Run] = '*') and (fLine[Run + 1] = '/'))
+        if ((LinePtr[Run] = '*') and (LinePtr[Run + 1] = '/'))
           or
-          ((fLine[Run] = '-') and (fLine[Run + 1] = '-')) then
+          ((LinePtr[Run] = '-') and (LinePtr[Run + 1] = '-')) then
           begin
             fRange := rsNormalText;
             inc(Run, 2);
             break;
           end;
         inc(Run);
-      until fLine[Run] in [#0, #10, #13];
+      until LinePtr[Run] in [#0, #10, #13];
     end;
 end;
 
@@ -4666,14 +4726,14 @@ procedure TSynVrml97Syn.CRProc;
 begin
   fTokenID := tkSpace;
   inc(Run);
-  if fLine[Run] = #10 then inc(Run);
+  if LinePtr[Run] = #10 then inc(Run);
 end;
 
 procedure TSynVrml97Syn.IdentProc;
 begin
-  fTokenID := IdentKind((fLine + Run));
+  fTokenID := IdentKind((LinePtr + Run));
   inc(Run, fStringLen);
-  while Identifiers[fLine[Run]] do
+  while Identifiers[LinePtr[Run]] do
     inc(Run);
 end;
 
@@ -4687,14 +4747,14 @@ procedure TSynVrml97Syn.MinusProc;
 begin
   fTokenID := tkSymbol;
   inc(Run);
-  if fLine[Run] in ['=', '-', '>'] then inc(Run);
+  if LinePtr[Run] in ['=', '-', '>'] then inc(Run);
 end;
 
 procedure TSynVrml97Syn.ModSymbolProc;
 begin
   fTokenID := tkSymbol;
   inc(Run);
-  if fLine[Run] = '=' then inc(Run);
+  if LinePtr[Run] = '=' then inc(Run);
 end;
 
 procedure TSynVrml97Syn.NullProc;
@@ -4711,20 +4771,20 @@ begin
   isHex := False;
   idx1 := Run;
   Inc(Run);
-  while FLine[Run] in ['0'..'9', '.', 'a'..'f', 'A'..'F', 'x', 'X'] do
+  while LinePtr[Run] in ['0'..'9', '.', 'a'..'f', 'A'..'F', 'x', 'X'] do
     begin
-      case FLine[Run] of
+      case LinePtr[Run] of
         '.' :
-          if FLine[Succ(Run)] = '.' then
+          if LinePtr[Succ(Run)] = '.' then
             Break;
         'a'..'f', 'A'..'F' :
           if not isHex then
             Break;
         'x', 'X' :
           begin
-            if (FLine[idx1] <> '0') or (Run > Succ(idx1)) then
+            if (LinePtr[idx1] <> '0') or (Run > Succ(idx1)) then
               Break;
-            if not (FLine[Succ(Run)] in ['0'..'9', 'a'..'f', 'A'..'F']) then
+            if not (LinePtr[Succ(Run)] in ['0'..'9', 'a'..'f', 'A'..'F']) then
               Break;
             isHex := True;
           end;
@@ -4737,33 +4797,33 @@ procedure TSynVrml97Syn.OrSymbolProc;
 begin
   fTokenID := tkSymbol;
   inc(Run);
-  if fLine[Run] in ['=', '|'] then inc(Run);
+  if LinePtr[Run] in ['=', '|'] then inc(Run);
 end;
 
 procedure TSynVrml97Syn.PlusProc;
 begin
   fTokenID := tkSymbol;
   inc(Run);
-  if fLine[Run] in ['=', '+'] then inc(Run);
+  if LinePtr[Run] in ['=', '+'] then inc(Run);
 end;
 
 procedure TSynVrml97Syn.PointProc;
 begin
   fTokenID := tkSymbol;
   inc(Run);
-  if (fLine[Run] = '.') and (fLine[Run + 1] = '.') then inc(Run, 2);
+  if (LinePtr[Run] = '.') and (LinePtr[Run + 1] = '.') then inc(Run, 2);
 end;
 
 procedure TSynVrml97Syn.SlashProc;
 begin
   Inc(Run);
-  case fLine[Run] of
+  case LinePtr[Run] of
     '/' :
       begin
         fTokenID := tkComment;
         repeat
           Inc(Run);
-        until fLine[Run] in [#0, #10, #13];
+        until LinePtr[Run] in [#0, #10, #13];
       end;
     '*' :
       begin
@@ -4771,13 +4831,13 @@ begin
         fRange := rsComment;
         repeat
           Inc(Run);
-          if (fLine[Run] = '*') and (fLine[Run + 1] = '/') then
+          if (LinePtr[Run] = '*') and (LinePtr[Run + 1] = '/') then
             begin
               fRange := rsNormalText;
               Inc(Run, 2);
               break;
             end;
-        until fLine[Run] in [#0, #10, #13];
+        until LinePtr[Run] in [#0, #10, #13];
       end;
     '=' :
       begin
@@ -4793,7 +4853,7 @@ procedure TSynVrml97Syn.SpaceProc;
 begin
   inc(Run);
   fTokenID := tkSpace;
-  while FLine[Run] in [#1..#9, #11, #12, #14..#32] do
+  while LinePtr[Run] in [#1..#9, #11, #12, #14..#32] do
     inc(Run);
 end;
 
@@ -4801,7 +4861,7 @@ procedure TSynVrml97Syn.StarProc;
 begin
   fTokenID := tkSymbol;
   inc(Run);
-  if fLine[Run] = '=' then inc(Run);
+  if LinePtr[Run] = '=' then inc(Run);
 end;
 
 procedure TSynVrml97Syn.StringProc;
@@ -4809,15 +4869,15 @@ var
   l_strChar :string;
 begin
   fTokenID := tkString;
-  l_strChar := FLine[Run]; // We could have '"' or #39
-  if (FLine[Run + 1] = l_strChar) and (FLine[Run + 2] = l_strChar) then inc(Run, 2);
+  l_strChar := LinePtr[Run]; // We could have '"' or #39
+  if (LinePtr[Run + 1] = l_strChar) and (LinePtr[Run + 2] = l_strChar) then inc(Run, 2);
   repeat
-    case FLine[Run] of
+    case LinePtr[Run] of
       #0, #10, #13 :break;
     end;
     inc(Run);
-  until (FLine[Run] = l_strChar) and (FLine[Pred(Run)] <> '\');
-  if FLine[Run] <> #0 then
+  until (LinePtr[Run] = l_strChar) and (LinePtr[Pred(Run)] <> '\');
+  if LinePtr[Run] <> #0 then
     Inc(Run);
 end;
 
@@ -4830,7 +4890,7 @@ end;
 procedure TSynVrml97Syn.UnknownProc;
 begin
 {$IFDEF SYN_MBCSSUPPORT}
-  if FLine[Run] in LeadBytes then
+  if LinePtr[Run] in LeadBytes then
     Inc(Run, 2)
   else
 {$ENDIF}
@@ -4847,22 +4907,41 @@ begin
     rsComment :CommentProc;
     else
       begin
-        fProcTable[fLine[Run]];
+        fProcTable[LinePtr[Run]];
       end;
   end;
 end;
 
-function TSynVrml97Syn.GetDefaultAttribute(Index :integer) :TSynHighlighterAttributes;
+function TSynVrml97Syn.GetTokenClass: TLazEditTokenClass;
 begin
-  case Index of
-    SYN_ATTR_COMMENT :Result := fCommentAttri;
-    SYN_ATTR_IDENTIFIER :Result := fIdentifierAttri;
-    SYN_ATTR_KEYWORD :Result := fKeyAttri;
-    SYN_ATTR_STRING :Result := fStringAttri;
-    SYN_ATTR_WHITESPACE :Result := fSpaceAttri;
-    SYN_ATTR_SYMBOL :Result := fSymbolAttri;
-    else
-      Result := nil;
+  case fTokenID of
+    tkComment: Result := tcComment;
+    tkIdentifier: Result := tcIdentifier;
+    tkKey,
+    tkNonReservedKey,
+    tkX3DDocType: Result := tcKeyword;
+    tkNumber: Result := tcNumber;
+    tkSpace: Result := tcWhiteSpace;
+    tkString: Result := tcString;
+    tkSymbol: Result := tcSymbol;
+    tkX3DHeader: Result := tcHeader;
+  else
+    Result := tcUnknown;
+  end;
+end;
+
+function TSynVrml97Syn.GetTokenClassAttribute(ATkClass: TLazEditTokenClass;
+  ATkDetails: TLazEditTokenDetails): TLazEditTextAttribute;
+begin
+  case ATkClass of
+    tcComment: Result := fCommentAttri;
+    tcIdentifier: Result := fIdentifierAttri;
+    tcKeyword: Result := fKeyAttri;
+    tcString: Result := fStringAttri;
+    tcWhiteSpace: Result := fSpaceAttri;
+    tcSymbol: Result := fSymbolAttri;
+  else
+    Result := nil;
   end;
 end;
 
@@ -4881,7 +4960,7 @@ var
   Len :LongInt;
 begin
   Len := Run - fTokenPos;
-  SetString(Result, (FLine + fTokenPos), Len);
+  SetString(Result, (LinePtr + fTokenPos), Len);
 end;
 
 function TSynVrml97Syn.GetTokenID :TtkTokenKind;
@@ -4889,7 +4968,7 @@ begin
   Result := fTokenId;
 end;
 
-function TSynVrml97Syn.GetTokenAttribute :TSynHighlighterAttributes;
+function TSynVrml97Syn.GetTokenAttribute :TLazEditTextAttribute;
 begin
   case GetTokenID of
     tkComment :Result := fCommentAttri;
@@ -4952,9 +5031,9 @@ begin
   Result := TSynValidStringChars;
 end;
 
-function TSynVrml97Syn.IsFilterStored: Boolean;
+function TSynVrml97Syn.GetInitialDefaultFileFilterMask: string;
 begin
-  Result := fDefaultFilter <> SYNS_FilterVrml97;
+  Result := SYNS_FilterVrml97;
 end;
 
 class function TSynVrml97Syn.GetLanguageName :string;

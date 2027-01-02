@@ -17,6 +17,8 @@ Uses
   Graphics,
   SynEditTypes,
   SynEditHighlighter,
+  LazEditTextAttributes,
+  LazEditHighlighter,
   SysUtils,
   Classes;
 
@@ -64,9 +66,6 @@ Type
 
   TSynMDSyn = Class(TSynCustomHighlighter)
   Private
-    fLine: PChar;
-    fLineRef :string;
-    fLineNumber: Integer;
     fLineLen :Integer;
 
     FRange:          TMDRangeState;
@@ -74,7 +73,7 @@ Type
     fTokenPos :Integer;
     FAttributeChar: WideChar;
     FIdentFuncTable: Array [0 .. 1] Of TIdentFuncTableFunc;
-    FTokenAttri:     Array [Low(TMDTokenKind) .. High(TMDTokenKind)] Of TSynHighlighterAttributes;
+    FTokenAttri:     Array [Low(TMDTokenKind) .. High(TMDTokenKind)] Of TLazEditHighlighterAttributes;
     procedure EscapeProc;
     function IsLineEnd(_Run: Integer): Boolean;
     function MatchingAttribute(const iIndex: Integer): Boolean;
@@ -101,13 +100,13 @@ Type
     procedure MDTextAttibuteOpenProc;
     Procedure SymbolProc;
     Procedure TextProc;
-    procedure SetLine(const NewValue: string; LineNumber: Integer); override;
+    procedure InitForScanningLine; override;
     Function  GetSampleSource: String; Override;
-    Function  IsFilterStored: Boolean; Override;
-    Procedure AddAndUpdateAttributes(Const _Attribute: TSynHighlighterAttributes; Const ForeColour,
+    Function  GetInitialDefaultFileFilterMask: String; Override;
+    Procedure AddAndUpdateAttributes(Const _Attribute: TLazEditHighlighterAttributes; Const ForeColour,
       BackColour: TColor; Const FontStyle: TFontStyles);
-    Function  GetAttri(Const eTokenKind: TMDTokenKind): TSynHighlighterAttributes;
-    Procedure SetAttri(Const eTokenKind: TMDTokenKind; Const Attri: TSynHighlighterAttributes);
+    Function  GetAttri(Const eTokenKind: TMDTokenKind): TLazEditHighlighterAttributes;
+    Procedure SetAttri(Const eTokenKind: TMDTokenKind; Const Attri: TLazEditHighlighterAttributes);
     Function  IsFirstCharOnLine(Const iIndex : Integer) : Boolean;
     function GetTokenPos: Integer; override;
     function GetToken: string; override;
@@ -119,10 +118,12 @@ Type
     Function GetRange: Pointer; Override;
     Procedure ResetRange; Override;
     Procedure SetRange(Value: Pointer); Override;
-    Function GetDefaultAttribute(Index: Integer): TSynHighlighterAttributes; Override;
+    Function GetTokenClassAttribute(ATkClass: TLazEditTokenClass;
+      ATkDetails: TLazEditTokenDetails = []): TLazEditTextAttribute; Override;
+    Function GetTokenClass: TLazEditTokenClass; Override;
     Function GetEol: Boolean; Override;
     Function GetTokenID: TMDTokenKind;
-    Function GetTokenAttribute: TSynHighlighterAttributes; Override;
+    Function GetTokenAttribute: TLazEditTextAttribute; Override;
     Function GetTokenKind: Integer; Override;
     procedure GetTokenEx(out TokenStart: PChar; out TokenLength: integer); override;
     Function IsIdentChar(AChar: WideChar): Boolean;
@@ -134,70 +135,70 @@ Type
       @postcon Gets and sets the MD Comment character attributes.
       @return  a TSynHighlighterAttributes
     **)
-    Property Comment: TSynHighlighterAttributes Index tkMDLineComment Read GetAttri Write SetAttri;
+    Property Comment: TLazEditHighlighterAttributes Index tkMDLineComment Read GetAttri Write SetAttri;
     (**
       A property to hold the Subheading character attributes.
       @precon  None.
       @postcon Gets and sets the Subheading character attributes.
       @return  a TSynHighlighterAttributes
     **)
-    Property SubHeading: TSynHighlighterAttributes Index tkMDSubheading Read GetAttri Write SetAttri;
+    Property SubHeading: TLazEditHighlighterAttributes Index tkMDSubheading Read GetAttri Write SetAttri;
     (**
       A property to hold the Italic character attributes.
       @precon  None.
       @postcon Gets and sets the Italic character attributes.
       @return  a TSynHighlighterAttributes
     **)
-    Property Italic : TSynHighlighterAttributes Index tkMDItalic Read GetAttri Write SetAttri;
+    Property Italic : TLazEditHighlighterAttributes Index tkMDItalic Read GetAttri Write SetAttri;
     (**
       A property to hold the Bold character attributes.
       @precon  None.
       @postcon Gets and sets the Bold character attributes.
       @return  a TSynHighlighterAttributes
     **)
-    Property Bold : TSynHighlighterAttributes Index tkMDBold Read GetAttri Write SetAttri;
+    Property Bold : TLazEditHighlighterAttributes Index tkMDBold Read GetAttri Write SetAttri;
     (**
       A property to hold the Monospace character attributes.
       @precon  None.
       @postcon Gets and sets the Monospace character attributes.
       @return  a TSynHighlighterAttributes
     **)
-    Property Monospace : TSynHighlighterAttributes Index tkMDMonospace Read GetAttri Write SetAttri;
+    Property Monospace : TLazEditHighlighterAttributes Index tkMDMonospace Read GetAttri Write SetAttri;
     (**
       A property to hold the Bullet character attributes.
       @precon  None.
       @postcon Gets and sets the Bullet character attributes.
       @return  a TSynHighlighterAttributes
     **)
-    Property Bullet : TSynHighlighterAttributes Index tkMDBullet Read GetAttri Write SetAttri;
+    Property Bullet : TLazEditHighlighterAttributes Index tkMDBullet Read GetAttri Write SetAttri;
     (**
       A property to hold the Number character attributes.
       @precon  None.
       @postcon Gets and sets the Number character attributes.
       @return  a TSynHighlighterAttributes
     **)
-    Property Number : TSynHighlighterAttributes Index tkMDNumber Read GetAttri Write SetAttri;
+    Property Number : TLazEditHighlighterAttributes Index tkMDNumber Read GetAttri Write SetAttri;
     (**
       A property to hold the space character attributes.
       @precon  None.
       @postcon Gets and sets the space character attributes.
       @return  a TSynHighlighterAttributes
     **)
-    Property Space: TSynHighlighterAttributes Index tkMDSpace Read GetAttri Write SetAttri;
+    Property Space: TLazEditHighlighterAttributes Index tkMDSpace Read GetAttri Write SetAttri;
     (**
       A property to hold the symbol character attributes.
       @precon  None.
       @postcon Gets and sets the symbol character attributes.
       @return  a TSynHighlighterAttributes
     **)
-    Property Symbols: TSynHighlighterAttributes Index tkMDSymbol Read GetAttri Write SetAttri;
+    Property Symbols: TLazEditHighlighterAttributes Index tkMDSymbol Read GetAttri Write SetAttri;
     (**
       A property to hold the text character attributes.
       @precon  None.
       @postcon Gets and sets the text character attributes.
       @return  a TSynHighlighterAttributes
     **)
-    Property Text: TSynHighlighterAttributes Index tkMDText Read GetAttri Write SetAttri;
+    Property Text: TLazEditHighlighterAttributes Index tkMDText Read GetAttri Write SetAttri;
   End;
 
 const
@@ -264,7 +265,7 @@ Const
   @param   FontStyle  as a TFontStyles as a constant
 
 **)
-procedure TSynMDSyn.AddAndUpdateAttributes(const _Attribute: TSynHighlighterAttributes; const ForeColour,
+procedure TSynMDSyn.AddAndUpdateAttributes(const _Attribute: TLazEditHighlighterAttributes; const ForeColour,
   BackColour: TColor; const FontStyle: TFontStyles);
 
 Begin
@@ -310,32 +311,31 @@ constructor TSynMDSyn.Create(AOwner: TComponent);
 Begin
   Inherited Create(AOwner);
 //  fCaseSensitive := False;
-  FTokenAttri[tkMDLineComment] := TSynHighlighterAttributes.Create(SYNS_AttrComment, SYNS_AttrComment);
+  FTokenAttri[tkMDLineComment] := TLazEditHighlighterAttributes.Create(SYNS_AttrComment, SYNS_AttrComment);
   AddAndUpdateAttributes(FTokenAttri[tkMDLineComment], clNone, clNone, [fsItalic]);
-  FTokenAttri[tkMDSubHeading] := TSynHighlighterAttributes.Create(SYNS_AttrSubheading, SYNS_AttrSubheading);
+  FTokenAttri[tkMDSubHeading] := TLazEditHighlighterAttributes.Create(SYNS_AttrSubheading, SYNS_AttrSubheading);
   AddAndUpdateAttributes(FTokenAttri[tkMDSubHeading], clNone, clNone, [fsBold, fsUnderline]);
-  FTokenAttri[tkMDItalic] := TSynHighlighterAttributes.Create(SYNS_AttrItalic, SYNS_AttrItalic);
+  FTokenAttri[tkMDItalic] := TLazEditHighlighterAttributes.Create(SYNS_AttrItalic, SYNS_AttrItalic);
   AddAndUpdateAttributes(FTokenAttri[tkMDItalic], clNone, clNone, [fsItalic]);
-  FTokenAttri[tkMDBold] := TSynHighlighterAttributes.Create(SYNS_AttrBold, SYNS_AttrBold);
+  FTokenAttri[tkMDBold] := TLazEditHighlighterAttributes.Create(SYNS_AttrBold, SYNS_AttrBold);
   AddAndUpdateAttributes(FTokenAttri[tkMDBold], clNone, clNone, [fsBold]);
-  FTokenAttri[tkMDMonospace] := TSynHighlighterAttributes.Create(SYNS_AttrMonospace, SYNS_AttrMonospace);
+  FTokenAttri[tkMDMonospace] := TLazEditHighlighterAttributes.Create(SYNS_AttrMonospace, SYNS_AttrMonospace);
   AddAndUpdateAttributes(FTokenAttri[tkMDMonospace], clNone, clNone, []);
-  FTokenAttri[tkMDBullet] := TSynHighlighterAttributes.Create(SYNS_AttrBullet, SYNS_AttrBullet);
+  FTokenAttri[tkMDBullet] := TLazEditHighlighterAttributes.Create(SYNS_AttrBullet, SYNS_AttrBullet);
   AddAndUpdateAttributes(FTokenAttri[tkMDBullet], clNone, clNone, []);
-  FTokenAttri[tkMDNumber] := TSynHighlighterAttributes.Create(SYNS_AttrNumber, SYNS_AttrNumber);
+  FTokenAttri[tkMDNumber] := TLazEditHighlighterAttributes.Create(SYNS_AttrNumber, SYNS_AttrNumber);
   AddAndUpdateAttributes(FTokenAttri[tkMDNumber], clNone, clNone, []);
-  FTokenAttri[tkMDSymbol] := TSynHighlighterAttributes.Create(SYNS_AttrSymbol, SYNS_AttrSymbol);
+  FTokenAttri[tkMDSymbol] := TLazEditHighlighterAttributes.Create(SYNS_AttrSymbol, SYNS_AttrSymbol);
   AddAndUpdateAttributes(FTokenAttri[tkMDSymbol], clMaroon, clNone, []);
-  FTokenAttri[tkMDText] := TSynHighlighterAttributes.Create(SYNS_AttrText, SYNS_AttrText);
+  FTokenAttri[tkMDText] := TLazEditHighlighterAttributes.Create(SYNS_AttrText, SYNS_AttrText);
   AddAndUpdateAttributes(FTokenAttri[tkMDText], clNone, clNone, []);
-  FTokenAttri[tkMDSpace] := TSynHighlighterAttributes.Create(SYNS_AttrSpace, SYNS_AttrSpace);
+  FTokenAttri[tkMDSpace] := TLazEditHighlighterAttributes.Create(SYNS_AttrSpace, SYNS_AttrSpace);
   AddAndUpdateAttributes(FTokenAttri[tkMDSpace], clNone, clNone, []);
-  FTokenAttri[tkMDCode] := TSynHighlighterAttributes.Create(SYNS_AttrCode, SYNS_AttrCode);
+  FTokenAttri[tkMDCode] := TLazEditHighlighterAttributes.Create(SYNS_AttrCode, SYNS_AttrCode);
   AddAndUpdateAttributes(FTokenAttri[tkMDCode], clNone, clNone, []);
 
   SetAttributesOnChange(@DefHighlightChange);
   InitIdent;
-  fDefaultFilter := SYNS_FilterMarkdown;
   FRange := rsMDText;
 End;
 
@@ -356,7 +356,7 @@ Begin
       FRange := rsMDText;
     End;
   Inc(Run);
-  If FLine[Run] = #10 Then
+  If LinePtr[Run] = #10 Then
     Inc(Run);
 End;
 
@@ -376,7 +376,7 @@ End;
 
 function TSynMDSyn.IsLineEnd(_Run: Integer): Boolean;
 begin
-  Result := (_Run >= FLineLen) or (FLine[_Run] = #10) or (FLine[_Run] = #13);
+  Result := (_Run >= FLineLen) or (LinePtr[_Run] = #10) or (LinePtr[_Run] = #13);
 end;
 
 (**
@@ -409,7 +409,7 @@ End;
   @return  a TSynHighlighterAttributes
 
 **)
-function TSynMDSyn.GetAttri(const eTokenKind: TMDTokenKind): TSynHighlighterAttributes;
+function TSynMDSyn.GetAttri(const eTokenKind: TMDTokenKind): TLazEditHighlighterAttributes;
 
 Begin
   Result := FTokenAttri[eTokenKind];
@@ -428,12 +428,30 @@ End;
   @return  a TSynHighlighterAttributes
 
 **)
-function TSynMDSyn.GetDefaultAttribute(Index: Integer): TSynHighlighterAttributes;
-
+function TSynMDSyn.GetTokenClass: TLazEditTokenClass;
 Begin
-  Case Index Of
-    SYN_ATTR_COMMENT: Result := FTokenAttri[tkMDLineComment];
-    SYN_ATTR_WHITESPACE: Result := FTokenAttri[tkMDSpace];
+  Case FTokenID Of
+    tkMDLineComment: Result := tcComment;
+    tkMDSubheading:  Result := tcHeader;
+    tkMDCode:        Result := tcEmbedded;
+    tkMDNumber:      Result := tcNumber;
+    tkMDSpace:       Result := tcWhiteSpace;
+    tkMDSymbol:      Result := tcSymbol;
+    tkMDText,
+    tkMDItalic,
+    tkMDBold,
+    tkMDMonospace:   Result := tcIdentifier;
+  Else
+    Result := tcUnknown;
+  End;
+End;
+
+function TSynMDSyn.GetTokenClassAttribute(ATkClass: TLazEditTokenClass;
+  ATkDetails: TLazEditTokenDetails): TLazEditTextAttribute;
+Begin
+  Case ATkClass Of
+    tcComment:    Result := FTokenAttri[tkMDLineComment];
+    tcWhiteSpace: Result := FTokenAttri[tkMDSpace];
   Else
     Result := Nil;
   End;
@@ -567,7 +585,7 @@ End;
   @return  a TSynHighlighterAttributes
 
 **)
-function TSynMDSyn.GetTokenAttribute: TSynHighlighterAttributes;
+function TSynMDSyn.GetTokenAttribute: TLazEditTextAttribute;
 
 Begin
   Result := FTokenAttri[GetTokenID];
@@ -608,7 +626,7 @@ End;
 procedure TSynMDSyn.GetTokenEx(out TokenStart: PChar; out TokenLength: integer);
 begin
   TokenLength := Run - fTokenPos;
-  TokenStart  := FLine + fTokenPos;
+  TokenStart  := LinePtr + fTokenPos;
 end;
 
 (**
@@ -641,10 +659,9 @@ End;
   @return  a Boolean
 
 **)
-function TSynMDSyn.IsFilterStored: Boolean;
-
+function TSynMDSyn.GetInitialDefaultFileFilterMask: String;
 Begin
-  Result := fDefaultFilter <> SYNS_FilterMarkdown;
+  Result := SYNS_FilterMarkdown;
 End;
 
 (**
@@ -667,7 +684,7 @@ Var
 Begin
   Result := True;
   For iChar := Pred(iIndex) DownTo 1 Do
-    If Not CharInSet(FLine[iChar], [#32, #9]) Then
+    If Not CharInSet(LinePtr[iChar], [#32, #9]) Then
       Begin
         Result := False;
         Break;
@@ -694,10 +711,10 @@ Begin
   iChar := iIndex;
   Repeat
     Inc(iChar);
-  Until IsLineEnd(iChar) Or ((FLine[iChar] = FAttributeChar) and (fLine[pred(iChar)] <> '\'));
-  if (FLine[iChar] = FAttributeChar) then
+  Until IsLineEnd(iChar) Or ((LinePtr[iChar] = FAttributeChar) and (LinePtr[pred(iChar)] <> '\'));
+  if (LinePtr[iChar] = FAttributeChar) then
     begin
-      result := not ( (fLine[pred(iChar)] in acSpace) and not (fLine[succ(iChar)] in acSpace));
+      result := not ( (LinePtr[pred(iChar)] in acSpace) and not (LinePtr[succ(iChar)] in acSpace));
     end;
 
 
@@ -759,15 +776,15 @@ End;
 procedure TSynMDSyn.MDTextAttibuteOpenProc;
 
 Begin
-  FAttributeChar := FLine[Run];
+  FAttributeChar := LinePtr[Run];
   Inc(Run);
-  If FLine[Run] = FAttributeChar Then
+  If LinePtr[Run] = FAttributeChar Then
     Begin
       Inc(Run);
       fRange := rsMDBold;
       fTokenID := tkMDBold;
     End Else
-  If IsFirstCharOnLine(Pred(Run)) and (FLine[Run] in acSpace) Then
+  If IsFirstCharOnLine(Pred(Run)) and (LinePtr[Run] in acSpace) Then
     Begin
       fTokenID := tkMDBullet;
       FRange := rsMDBullet;
@@ -786,9 +803,9 @@ End;
 procedure TSynMDSyn.MDCodeOpenProc;
 
 Begin
-  FAttributeChar := FLine[Run];
+  FAttributeChar := LinePtr[Run];
   Inc(Run);
-  If (FLine[Run] = FAttributeChar) and (FLine[Run+1] = FAttributeChar) Then
+  If (LinePtr[Run] = FAttributeChar) and (LinePtr[Run+1] = FAttributeChar) Then
     Begin
       Inc(Run, 2);
       fRange := rsMDCode;
@@ -819,7 +836,7 @@ End;
 procedure TSynMDSyn.MDBoldProc;
 
 Begin
-  Case FLine[Run] Of
+  Case LinePtr[Run] Of
     #0:  NullProc;
     #10: LFProc;
     #13: CRProc;
@@ -827,7 +844,7 @@ Begin
     Begin
       fTokenID := tkMDBold;
       Repeat
-        If (FLine[Run] = FAttributeChar) And (FLine[Run - 1] = FAttributeChar) Then
+        If (LinePtr[Run] = FAttributeChar) And (LinePtr[Run - 1] = FAttributeChar) Then
           Begin
             inc(Run);
             fRange := rsMDText;
@@ -845,7 +862,7 @@ procedure TSynMDSyn.MDCodeProc;
 Begin
   fTokenID := tkMDCode;
   Repeat
-    If (FLine[Run] = FAttributeChar) And (FLine[Run + 1] = FAttributeChar) and (FLine[Run + 2] = FAttributeChar) Then
+    If (LinePtr[Run] = FAttributeChar) And (LinePtr[Run + 1] = FAttributeChar) and (LinePtr[Run + 2] = FAttributeChar) Then
       Begin
         inc(Run,3);
         fRange := rsMDText;
@@ -882,7 +899,7 @@ End;
 procedure TSynMDSyn.MDGenericLineProc(const eTokenID: TMDTokenKind);
 
 Begin
-  Case FLine[Run] Of
+  Case LinePtr[Run] Of
     #0: NullProc;
     #10: LFProc;
     #13: CRProc;
@@ -908,7 +925,7 @@ End;
 procedure TSynMDSyn.MDItalicProc;
 
 Begin
-  Case FLine[Run] Of
+  Case LinePtr[Run] Of
     #0:  NullProc;
     #10: LFProc;
     #13: CRProc;
@@ -917,8 +934,8 @@ Begin
       FTokenID := tkMDItalic;
       Repeat
         Inc(Run);
-      Until IsLineEnd(Run) Or (FLine[Run] = FAttributeChar);
-      If FLine[Run] = FAttributeChar Then
+      Until IsLineEnd(Run) Or (LinePtr[Run] = FAttributeChar);
+      If LinePtr[Run] = FAttributeChar Then
         Begin
           Inc(Run);
           FRange := rsMDText;
@@ -938,7 +955,7 @@ End;
 procedure TSynMDSyn.MDMonospaceProc;
 
 Begin
-  Case FLine[Run] Of
+  Case LinePtr[Run] Of
     #0:  NullProc;
     #10: LFProc;
     #13: CRProc;
@@ -947,8 +964,8 @@ Begin
       FTokenID := tkMDMonospace;
       Repeat
         Inc(Run);
-      Until IsLineEnd(Run) Or (FLine[Run] = '`');
-      If FLine[Run] = '`' Then
+      Until IsLineEnd(Run) Or (LinePtr[Run] = '`');
+      If LinePtr[Run] = '`' Then
         Begin
           Inc(Run);
           FRange := rsMDText;
@@ -961,7 +978,7 @@ procedure TSynMDSyn.MDNumberOpenProc;
 
 Begin
   Inc(Run);
-  If IsFirstCharOnLine(Pred(Run)) and (fLine[run] in acNumberedLists) Then
+  If IsFirstCharOnLine(Pred(Run)) and (LinePtr[run] in acNumberedLists) Then
     Begin
       FTokenID := tkMDNumber;
       FRange := rsMDNumber;
@@ -992,7 +1009,7 @@ Begin
   //  rsMDBullet:      MDGenericLineProc(tkMDBullet);
   //  rsMDNumber:      MDGenericLineProc(tkMDNumber);
   Else
-    Case FLine[Run] Of
+    Case LinePtr[Run] Of
       #00: NullProc;
       #10: LFProc;
       #13: CRProc;
@@ -1005,7 +1022,7 @@ Begin
       '`': MDMonospaceOpenProc;
       #1 .. #9, #11, #12, #14..#32: SpaceProc;
     Else
-      If CharInSet(FLine[Run], acSymbols) Then
+      If CharInSet(LinePtr[Run], acSymbols) Then
         SymbolProc
       Else
         TextProc;
@@ -1063,10 +1080,10 @@ End;
   @param   Attri      as a TSynHighlighterAttributes as a constant
 
 **)
-procedure TSynMDSyn.SetAttri(const eTokenKind: TMDTokenKind; const Attri: TSynHighlighterAttributes);
+procedure TSynMDSyn.SetAttri(const eTokenKind: TMDTokenKind; const Attri: TLazEditHighlighterAttributes);
 
 Begin
-  FTokenAttri[eTokenKind] := Attri;
+  FTokenAttri[eTokenKind].Assign(Attri);
 End;
 
 (**
@@ -1101,7 +1118,7 @@ procedure TSynMDSyn.SpaceProc;
 Begin
   Inc(Run);
   FTokenID := tkMDSpace;
-  While (FLine[Run] <= #32) And Not IsLineEnd(Run) Do
+  While (LinePtr[Run] <= #32) And Not IsLineEnd(Run) Do
     Inc(Run);
 End;
 
@@ -1119,7 +1136,7 @@ procedure TSynMDSyn.SymbolProc;
 Begin
   Inc(Run);
   FTokenID := tkMDSymbol;
-  While CharInSet(FLine[Run], acSymbols) And Not IsLineEnd(Run) Do
+  While CharInSet(LinePtr[Run], acSymbols) And Not IsLineEnd(Run) Do
     Inc(Run);
 End;
 
@@ -1139,13 +1156,11 @@ Begin
   Inc(Run);
 End;
 
-procedure TSynMDSyn.SetLine(const NewValue: string; LineNumber: Integer);
+procedure TSynMDSyn.InitForScanningLine;
 begin
-  fLineRef := NewValue;
-  fLine := PChar(fLineRef);
-  fLineLen :=  Length(NewValue);
+  inherited;
+  fLineLen := StrLen(LinePtr);
   Run := 0;
-  fLineNumber := LineNumber;
   Next;
 end;
 
@@ -1160,7 +1175,7 @@ var
 begin
   Result := '';
   Len := Run - fTokenPos;
-  SetString(Result, (FLine + fTokenPos), Len);
+  SetString(Result, (LinePtr + fTokenPos), Len);
 end;
 
 (** Registers the highlighter. **)

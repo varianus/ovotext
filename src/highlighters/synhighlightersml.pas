@@ -61,6 +61,8 @@ uses
   Graphics,
   SynEditTypes,
   SynEditHighlighter,
+  LazEditTextAttributes,
+  LazEditHighlighter,
 {$ENDIF}
   SysUtils,
   Classes;
@@ -77,10 +79,21 @@ Type
 
 type
   TSynSMLSyn = class(TSynCustomHighlighter)
+  private type
+    TSynSMLAttribute = (
+      attribCharacter,
+      attribComment,
+      attribIdentifier,
+      attribKey,
+      attribNumber,
+      attribOperator,
+      attribSpace,
+      attribString,
+      attribSymbol,
+      attribSyntaxError
+    );
   private
     fBasis: Boolean;
-    fLine: PChar;
-    fLineNumber: Integer;
     fProcTable: array[#0..#255] of TProcTableProc;
     fRange: TRangeState;
     Run: LongInt;
@@ -89,16 +102,17 @@ type
     fTokenPos: Integer;
     FTokenID: TtkTokenKind;
     fIdentFuncTable: array[0..145] of TIdentFuncTableFunc;
-    fCharacterAttri: TSynHighlighterAttributes;
-    fCommentAttri: TSynHighlighterAttributes;
-    fIdentifierAttri: TSynHighlighterAttributes;
-    fKeyAttri: TSynHighlighterAttributes;
-    fNumberAttri: TSynHighlighterAttributes;
-    fOperatorAttri: TSynHighlighterAttributes;
-    fSpaceAttri: TSynHighlighterAttributes;
-    fStringAttri: TSynHighlighterAttributes;
-    fSymbolAttri: TSynHighlighterAttributes;
-    fSyntaxErrorAttri: TSynHighlighterAttributes;
+    fCharacterAttri: TLazEditHighlighterAttributes;
+    fCommentAttri: TLazEditHighlighterAttributes;
+    fIdentifierAttri: TLazEditHighlighterAttributes;
+    fKeyAttri: TLazEditHighlighterAttributes;
+    fNumberAttri: TLazEditHighlighterAttributes;
+    fOperatorAttri: TLazEditHighlighterAttributes;
+    fSpaceAttri: TLazEditHighlighterAttributes;
+    fStringAttri: TLazEditHighlighterAttributes;
+    fSymbolAttri: TLazEditHighlighterAttributes;
+    fSyntaxErrorAttri: TLazEditHighlighterAttributes;
+    procedure SetAttribute(AnIndex: TSynSMLAttribute; AValue: TLazEditHighlighterAttributes);
     function IsValidMLCharacter: Boolean;
     function KeyHash(ToHash: PChar): Integer;
     function KeyComp(const aKey: String): Boolean;
@@ -160,7 +174,7 @@ type
   protected
     function GetIdentChars: TSynIdentChars; override;
     function GetSampleSource: string; override;
-    function IsFilterStored: Boolean; override;
+    function GetInitialDefaultFileFilterMask: string; override;
   public
     class function GetLanguageName: string; override;
     function GetRange: Pointer; override;
@@ -168,39 +182,29 @@ type
     procedure SetRange(Value: Pointer); override;
   public
     constructor Create(AOwner: TComponent); override;
-    function GetDefaultAttribute(Index: integer): TSynHighlighterAttributes;
-      override;
+    function GetTokenClassAttribute(ATkClass: TLazEditTokenClass;
+      ATkDetails: TLazEditTokenDetails = []): TLazEditTextAttribute; override;
+    function GetTokenClass: TLazEditTokenClass; override;
     function GetEol: Boolean; override;
     function GetTokenID: TtkTokenKind;
-    procedure SetLine(const NewValue: String; LineNumber: Integer); override;
+    procedure InitForScanningLine; override;
     function GetToken: String; override;
-    {$IFDEF SYN_LAZARUS}
     procedure GetTokenEx(out TokenStart: PChar; out TokenLength: integer); override;
-    {$ENDIF}
-    function GetTokenAttribute: TSynHighlighterAttributes; override;
+    function GetTokenAttribute: TLazEditTextAttribute; override;
     function GetTokenKind: integer; override;
     function GetTokenPos: Integer; override;
     procedure Next; override;
   published
-    property CharacterAttri: TSynHighlighterAttributes read fCharacterAttri
-      write fCharacterAttri;
-    property CommentAttri: TSynHighlighterAttributes read fCommentAttri
-      write fCommentAttri;
-    property IdentifierAttri: TSynHighlighterAttributes read fIdentifierAttri
-      write fIdentifierAttri;
-    property KeyAttri: TSynHighlighterAttributes read fKeyAttri write fKeyAttri;
-    property NumberAttri: TSynHighlighterAttributes read fNumberAttri
-      write fNumberAttri;
-    property OperatorAttri: TSynHighlighterAttributes read fOperatorAttri
-      write fOperatorAttri;
-    property SpaceAttri: TSynHighlighterAttributes read fSpaceAttri
-      write fSpaceAttri;
-    property StringAttri: TSynHighlighterAttributes read fStringAttri
-      write fStringAttri;
-    property SymbolAttri: TSynHighlighterAttributes read fSymbolAttri
-      write fSymbolAttri;
-    property SyntaxErrorAttri: TSynHighlighterAttributes read fSyntaxErrorAttri
-      write fSyntaxErrorAttri;
+    property CharacterAttri: TLazEditHighlighterAttributes index attribCharacter read fCharacterAttri write SetAttribute;
+    property CommentAttri: TLazEditHighlighterAttributes index attribComment read fCommentAttri write SetAttribute;
+    property IdentifierAttri: TLazEditHighlighterAttributes index attribIdentifier read fIdentifierAttri write SetAttribute;
+    property KeyAttri: TLazEditHighlighterAttributes index attribKey read fKeyAttri write SetAttribute;
+    property NumberAttri: TLazEditHighlighterAttributes index attribNumber read fNumberAttri write SetAttribute;
+    property OperatorAttri: TLazEditHighlighterAttributes index attribOperator read fOperatorAttri write SetAttribute;
+    property SpaceAttri: TLazEditHighlighterAttributes index attribSpace read fSpaceAttri write SetAttribute;
+    property StringAttri: TLazEditHighlighterAttributes index attribString read fStringAttri write SetAttribute;
+    property SymbolAttri: TLazEditHighlighterAttributes index attribSymbol read fSymbolAttri write SetAttribute;
+    property SyntaxErrorAttri: TLazEditHighlighterAttributes index attribSyntaxError read fSyntaxErrorAttri write SetAttribute;
     property Basis: Boolean read FBasis write FBasis default True;
   end;
 
@@ -238,18 +242,18 @@ var
   ASCIICode, Error: Integer;
 begin
   Result := False;
-  if (fLine[Run] = '"') then
-    if (Run > 2) and (fLine[Run - 1] <> '\') and (fLine[Run - 2] = '"') then
+  if (LinePtr[Run] = '"') then
+    if (Run > 2) and (LinePtr[Run - 1] <> '\') and (LinePtr[Run - 2] = '"') then
       Result := True
-    else if (Run > 3) and (fLine[Run - 1] = '\') and (fLine[Run - 2] = '\')
-      and (fLine[Run - 3] = '"') then
+    else if (Run > 3) and (LinePtr[Run - 1] = '\') and (LinePtr[Run - 2] = '\')
+      and (LinePtr[Run - 3] = '"') then
       Result := True
-    else if (Run > 3) and (fLine[Run - 1] in ['a', 'b', 'n', 'r', 't']) and
-      (fLine[Run - 2] = '\') and (fLine[Run - 3] = '"') then
+    else if (Run > 3) and (LinePtr[Run - 1] in ['a', 'b', 'n', 'r', 't']) and
+      (LinePtr[Run - 2] = '\') and (LinePtr[Run - 3] = '"') then
       Result := True
-    else if (Run > 5) and (fLine[Run - 4] = '\') and (fLine[Run - 5] = '"') then
+    else if (Run > 5) and (LinePtr[Run - 4] = '\') and (LinePtr[Run - 5] = '"') then
     begin
-      ASCIIStr := copy(fLine, Run - 2, 3);
+      ASCIIStr := copy(LinePtr, Run - 2, 3);
       Val(ASCIIStr, ASCIICode, Error);
       if (Error = 0) and (ASCIICode >= 0) and (ASCIICode <= 255) then
         Result := True
@@ -549,66 +553,79 @@ begin
     end;
 end;
 
+procedure TSynSMLSyn.SetAttribute(AnIndex: TSynSMLAttribute;
+  AValue: TLazEditHighlighterAttributes);
+begin
+  case AnIndex of
+    attribCharacter: fCharacterAttri.Assign(AValue);
+    attribComment: fCommentAttri.Assign(AValue);
+    attribIdentifier: fIdentifierAttri.Assign(AValue);
+    attribKey: fKeyAttri.Assign(AValue);
+    attribNumber: fNumberAttri.Assign(AValue);
+    attribOperator: fOperatorAttri.Assign(AValue);
+    attribSpace: fSpaceAttri.Assign(AValue);
+    attribString: fStringAttri.Assign(AValue);
+    attribSymbol: fSymbolAttri.Assign(AValue);
+    attribSyntaxError: fSyntaxErrorAttri.Assign(AValue);
+  end;
+end;
+
 constructor TSynSMLSyn.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
-  fCharacterAttri := TSynHighlighterAttributes.Create(SYNS_AttrCharacter);
+  fCharacterAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrCharacter);
   fCharacterAttri.Foreground := clBlue;
   AddAttribute(fCharacterAttri);
-  fCommentAttri := TSynHighlighterAttributes.Create(SYNS_AttrComment);
+  fCommentAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrComment);
   fCommentAttri.Style := [fsItalic];
   fCommentAttri.Foreground := clNavy;
   AddAttribute(fCommentAttri);
-  fIdentifierAttri := TSynHighlighterAttributes.Create(SYNS_AttrIdentifier);
+  fIdentifierAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrIdentifier);
   AddAttribute(fIdentifierAttri);
-  fKeyAttri := TSynHighlighterAttributes.Create(SYNS_AttrReservedWord);
+  fKeyAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrReservedWord);
   fKeyAttri.Style := [fsBold];
   fKeyAttri.Foreground := clGreen;
   AddAttribute(fKeyAttri);
-  fNumberAttri := TSynHighlighterAttributes.Create(SYNS_AttrNumber);
+  fNumberAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrNumber);
   fNumberAttri.Foreground := clRed;
   AddAttribute(fNumberAttri);
-  fOperatorAttri := TSynHighlighterAttributes.Create(SYNS_AttrOperator);
+  fOperatorAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrOperator);
   fOperatorAttri.Foreground := clMaroon;
   AddAttribute(fOperatorAttri);
-  fSpaceAttri := TSynHighlighterAttributes.Create(SYNS_AttrSpace);
+  fSpaceAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrSpace);
   AddAttribute(fSpaceAttri);
-  fStringAttri := TSynHighlighterAttributes.Create(SYNS_AttrString);
+  fStringAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrString);
   fStringAttri.Foreground := clBlue;
   AddAttribute(fStringAttri);
-  fSymbolAttri := TSynHighlighterAttributes.Create(SYNS_AttrSymbol);
+  fSymbolAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrSymbol);
   AddAttribute(fSymbolAttri);
-  fSyntaxErrorAttri := TSynHighlighterAttributes.Create(SYNS_AttrSyntaxError);
+  fSyntaxErrorAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrSyntaxError);
   fSyntaxErrorAttri.Foreground := clRed;
   fSyntaxErrorAttri.Style := [fsBold];
   AddAttribute(fSyntaxErrorAttri);
   SetAttributesOnChange({$ifdef FPC} @ {$endif}DefHighlightChange);
   InitIdent;        
   MakeMethodTables;
-  fDefaultFilter := SYNS_FilterSML;
   Basis := True;
 end;
 
-{$IFDEF SYN_LAZARUS}
 procedure TSynSMLSyn.GetTokenEx(out TokenStart: PChar; out TokenLength: integer);
 begin
   TokenLength := Run - fTokenPos;
-  TokenStart  := FLine + fTokenPos;
+  TokenStart  := LinePtr + fTokenPos;
 end;
-{$ENDIF}
 
-procedure TSynSMLSyn.SetLine(const NewValue: String; LineNumber: Integer);
+procedure TSynSMLSyn.InitForScanningLine;
 begin
-  fLine := PChar(NewValue);
+  inherited;
   Run := 0;
-  fLineNumber := LineNumber;
   Next;
 end;
 
 procedure TSynSMLSyn.CRProc;
 begin
   fTokenID := tkSpace;
-  Case FLine[Run + 1] of
+  Case LinePtr[Run + 1] of
     #10: inc(Run, 2);
   else inc(Run);
   end;
@@ -617,7 +634,7 @@ end;
 procedure TSynSMLSyn.ColonProc;
 begin
   inc(Run);
-  if Basis and (fLine[Run] = ':') then begin
+  if Basis and (LinePtr[Run] = ':') then begin
     fTokenID := tkOperator;
     inc(Run);
   end
@@ -626,9 +643,9 @@ end;
 
 procedure TSynSMLSyn.IdentProc;
 begin
-  fTokenID := IdentKind((fLine + Run));
+  fTokenID := IdentKind((LinePtr + Run));
   inc(Run, fStringLen);
-  while fLine[Run] in Identifiers do inc(Run);
+  while LinePtr[Run] in Identifiers do inc(Run);
 end;
 
 procedure TSynSMLSyn.LFProc;
@@ -646,11 +663,11 @@ procedure TSynSMLSyn.NumberProc;
 begin
   inc(Run);
   fTokenID := tkNumber;
-  while FLine[Run] in
+  while LinePtr[Run] in
       ['0'..'9', '.', 'u', 'U', 'l', 'L', 'x', 'X', 'e', 'E', 'f', 'F'] do
   begin
-    case FLine[Run] of
-      '.':  if FLine[Run + 1] = '.' then break;
+    case LinePtr[Run] of
+      '.':  if LinePtr[Run + 1] = '.' then break;
     end;
     inc(Run);
   end;
@@ -666,15 +683,15 @@ procedure TSynSMLSyn.SpaceProc;
 begin
   inc(Run);
   fTokenID := tkSpace;
-  while FLine[Run] in [#1..#9, #11, #12, #14..#32] do inc(Run);
+  while LinePtr[Run] in [#1..#9, #11, #12, #14..#32] do inc(Run);
 end;
 
 procedure TSynSMLSyn.StringProc;
 begin
   fTokenID := tkString;
   repeat
-    if fLine[Run] = '\' then begin
-      case fLine[Run + 1] of
+    if LinePtr[Run] = '\' then begin
+      case LinePtr[Run + 1] of
         '"', '\':
           Inc(Run);
         #00:
@@ -686,8 +703,8 @@ begin
       end;
     end;
     inc(Run);
-  until fLine[Run] in [#0, #10, #13, '"'];
-  if FLine[Run] = '"' then
+  until LinePtr[Run] in [#0, #10, #13, '"'];
+  if LinePtr[Run] = '"' then
     inc(Run);
 end;
 
@@ -695,7 +712,7 @@ procedure TSynSMLSyn.StringEndProc;
 begin
   fTokenID := tkString;
 
-  case FLine[Run] of
+  case LinePtr[Run] of
     #0:
       begin
         NullProc;
@@ -716,11 +733,11 @@ begin
   fRange := rsUnknown;
 
   repeat
-    case FLine[Run] of
+    case LinePtr[Run] of
       #0, #10, #13: Break;
       '\':
         begin
-          case fLine[Run + 1] of
+          case LinePtr[Run + 1] of
             '"', '\':
               Inc(Run);
             #00:
@@ -734,8 +751,8 @@ begin
       '"': Break;
     end;
     inc(Run);
-  until fLine[Run] in [#0, #10, #13, '"'];
-  if FLine[Run] = '"' then
+  until LinePtr[Run] in [#0, #10, #13, '"'];
+  if LinePtr[Run] = '"' then
     inc(Run);
 end;
 
@@ -748,7 +765,7 @@ end;
 procedure TSynSMLSyn.UnknownProc;
 begin
 {$IFDEF SYN_MBCSSUPPORT}
-  if FLine[Run] in LeadBytes then
+  if LinePtr[Run] in LeadBytes then
     Inc(Run, 2)
   else
 {$ENDIF}
@@ -765,7 +782,7 @@ end;
 procedure TSynSMLSyn.PoundProc;
 begin
   Inc(Run);
-  if (fLine[Run] = '"') then
+  if (LinePtr[Run] = '"') then
     CharacterProc
   else
     fTokenID := tkIdentifier;
@@ -773,7 +790,7 @@ end;
 
 procedure TSynSMLSyn.CharacterProc;
 begin
-  case fLine[Run] of
+  case LinePtr[Run] of
      #0: NullProc;
     #10: LFProc;
     #13: CRProc;
@@ -781,13 +798,13 @@ begin
     begin
       repeat
         Inc(Run);
-      until fLine[Run] in [#0, #10, #13, '"'];
+      until LinePtr[Run] in [#0, #10, #13, '"'];
 
       if IsValidMLCharacter then
         fTokenID := tkCharacter
       else
       begin
-        if fLine[Run] = '"' then Inc(Run);
+        if LinePtr[Run] = '"' then Inc(Run);
         fTokenID := tkSyntaxError;
       end;
     end
@@ -797,7 +814,7 @@ end;
 procedure TSynSMLSyn.RoundBracketOpenProc;
 begin
   Inc(Run);
-  if (fLine[Run] = '*') then
+  if (LinePtr[Run] = '*') then
   begin
     fRange := rsComment;
     CommentProc;
@@ -809,7 +826,7 @@ end;
 
 procedure TSynSMLSyn.CommentProc;
 begin
-  case fLine[Run] of
+  case LinePtr[Run] of
      #0: NullProc;
     #10: LFProc;
     #13: CRProc;
@@ -817,16 +834,16 @@ begin
     begin
       fTokenID := tkComment;
       repeat
-        if (fLine[Run] = '*') and
-           (fLine[Run + 1] = ')') then
+        if (LinePtr[Run] = '*') and
+           (LinePtr[Run + 1] = ')') then
         begin
           Inc(Run, 2);
           fRange := rsUnknown;
           Break;
         end;
-        if not (fLine[Run] in [#0, #10, #13]) then
+        if not (LinePtr[Run] in [#0, #10, #13]) then
           Inc(Run);
-      until fLine[Run] in [#0, #10, #13];
+      until LinePtr[Run] in [#0, #10, #13];
     end;
   end;
 end;
@@ -840,20 +857,39 @@ begin
   else
     begin
       fRange := rsUnknown;
-      fProcTable[fLine[Run]];
+      fProcTable[LinePtr[Run]];
     end;
   end;
 end;
 
-function TSynSMLSyn.GetDefaultAttribute(Index: integer): TSynHighlighterAttributes;
+function TSynSMLSyn.GetTokenClass: TLazEditTokenClass;
 begin
-  case Index of
-    SYN_ATTR_COMMENT: Result := fCommentAttri;
-    SYN_ATTR_IDENTIFIER: Result := fIdentifierAttri;
-    SYN_ATTR_KEYWORD: Result := fKeyAttri;
-    SYN_ATTR_STRING: Result := fStringAttri;
-    SYN_ATTR_WHITESPACE: Result := fSpaceAttri;
-    SYN_ATTR_SYMBOL: Result := fSymbolAttri;
+  case fTokenID of
+    tkCharacter,
+    tkString: Result := tcString;
+    tkComment: Result := tcComment;
+    tkIdentifier: Result := tcIdentifier;
+    tkKey: Result := tcKeyword;
+    tkNumber: Result := tcNumber;
+    tkOperator,
+    tkSymbol: Result := tcSymbol;
+    tkSpace: Result := tcWhiteSpace;
+    tkSyntaxError: Result := tcError;
+  else
+    Result := tcUnknown;
+  end;
+end;
+
+function TSynSMLSyn.GetTokenClassAttribute(ATkClass: TLazEditTokenClass;
+  ATkDetails: TLazEditTokenDetails): TLazEditTextAttribute;
+begin
+  case ATkClass of
+    tcComment: Result := fCommentAttri;
+    tcIdentifier: Result := fIdentifierAttri;
+    tcKeyword: Result := fKeyAttri;
+    tcString: Result := fStringAttri;
+    tcWhiteSpace: Result := fSpaceAttri;
+    tcSymbol: Result := fSymbolAttri;
   else
     Result := nil;
   end;
@@ -869,7 +905,7 @@ var
   Len: LongInt;
 begin
   Len := Run - fTokenPos;
-  SetString(Result, (FLine + fTokenPos), Len);
+  SetString(Result, (LinePtr + fTokenPos), Len);
 end;
 
 function TSynSMLSyn.GetTokenID: TtkTokenKind;
@@ -877,7 +913,7 @@ begin
   Result := fTokenId;
 end;
 
-function TSynSMLSyn.GetTokenAttribute: TSynHighlighterAttributes;
+function TSynSMLSyn.GetTokenAttribute: TLazEditTextAttribute;
 begin
   case GetTokenID of
     tkCharacter: Result := fCharacterAttri;
@@ -910,9 +946,9 @@ begin
   Result := TSynValidStringChars;
 end;
 
-function TSynSMLSyn.IsFilterStored: Boolean;
+function TSynSMLSyn.GetInitialDefaultFileFilterMask: string;
 begin
-  Result := fDefaultFilter <> SYNS_FilterSML;
+  Result := SYNS_FilterSML;
 end;
 
 class function TSynSMLSyn.GetLanguageName: string;

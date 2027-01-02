@@ -47,6 +47,8 @@ uses
   Graphics,
   SynEditTypes,
   SynEditHighlighter,
+  LazEditTextAttributes,
+  LazEditHighlighter,
   SysUtils,
   Classes;
 
@@ -83,9 +85,23 @@ const
 
 type
   TSynCobolSyn = class(TSynCustomHighlighter)
+  private type
+    TSynCobolAttribute = (
+      attribComment,
+      attribIdentifier,
+      attribAIdentifier,
+      attribPreprocessor,
+      attribKey,
+      attribNumber,
+      attribBoolean,
+      attribSpace,
+      attribString,
+      attribSequence,
+      attribIndicator,
+      attribTagArea,
+      attribDebugLines
+    );
   private
-    fLine: PChar;
-    fLineNumber: Integer;
     fProcTable: array[#0..#255] of TProcTableProc;
     fRange: TRangeState;
     Run: LongInt;
@@ -100,19 +116,21 @@ type
     fCodeMediumPos: LongInt;
     fCodeEndPos: LongInt;
 
-    fCommentAttri: TSynHighlighterAttributes;
-    fIdentifierAttri: TSynHighlighterAttributes;
-    fAIdentifierAttri: TSynHighlighterAttributes;
-    fPreprocessorAttri: TSynHighlighterAttributes;
-    fKeyAttri: TSynHighlighterAttributes;
-    fNumberAttri: TSynHighlighterAttributes;
-    fBooleanAttri: TSynHighlighterAttributes;
-    fSpaceAttri: TSynHighlighterAttributes;
-    fStringAttri: TSynHighlighterAttributes;
-    fSequenceAttri: TSynHighlighterAttributes;
-    fIndicatorAttri: TSynHighlighterAttributes;
-    fTagAreaAttri: TSynHighlighterAttributes;
-    fDebugLinesAttri: TSynHighlighterAttributes;
+    fCommentAttri: TLazEditHighlighterAttributes;
+    fIdentifierAttri: TLazEditHighlighterAttributes;
+    fAIdentifierAttri: TLazEditHighlighterAttributes;
+    fPreprocessorAttri: TLazEditHighlighterAttributes;
+    fKeyAttri: TLazEditHighlighterAttributes;
+    fNumberAttri: TLazEditHighlighterAttributes;
+    fBooleanAttri: TLazEditHighlighterAttributes;
+    fSpaceAttri: TLazEditHighlighterAttributes;
+    fStringAttri: TLazEditHighlighterAttributes;
+    fSequenceAttri: TLazEditHighlighterAttributes;
+    fIndicatorAttri: TLazEditHighlighterAttributes;
+    fTagAreaAttri: TLazEditHighlighterAttributes;
+    fDebugLinesAttri: TLazEditHighlighterAttributes;
+
+    procedure SetAttribute(AnIndex: TSynCobolAttribute; AValue: TLazEditHighlighterAttributes);
 
     function KeyHash(ToHash: PChar): Integer;
     function KeyComp(const aKey: string): Boolean;
@@ -281,7 +299,7 @@ type
   protected
     function GetIdentChars: TSynIdentChars; override;
     function GetSampleSource: string; override;
-    function IsFilterStored: Boolean; override;
+    function GetInitialDefaultFileFilterMask: string; override;
 
     procedure SetCodeStartPos(Value: LongInt);
     procedure SetCodeMediumPos(Value: LongInt);
@@ -292,32 +310,32 @@ type
     function GetRange: Pointer; override;
     procedure ResetRange; override;
     procedure SetRange(Value: Pointer); override;
-    function GetDefaultAttribute(Index: integer): TSynHighlighterAttributes; override;
+    function GetTokenClassAttribute(ATkClass: TLazEditTokenClass;
+      ATkDetails: TLazEditTokenDetails = []): TLazEditTextAttribute; override;
+    function GetTokenClass: TLazEditTokenClass; override;
     function GetEol: Boolean; override;
     function GetTokenID: TtkTokenKind;
-    procedure SetLine(const NewValue: String; LineNumber: Integer); override;
+    procedure InitForScanningLine; override;
     function GetToken: String; override;
-    {$IFDEF SYN_LAZARUS}
     procedure GetTokenEx(out TokenStart: PChar; out TokenLength: integer); override;
-    {$ENDIF}
-    function GetTokenAttribute: TSynHighlighterAttributes; override;
+    function GetTokenAttribute: TLazEditTextAttribute; override;
     function GetTokenKind: integer; override;
     function GetTokenPos: Integer; override;
     procedure Next; override;
   published
-    property CommentAttri: TSynHighlighterAttributes read fCommentAttri write fCommentAttri;
-    property IdentifierAttri: TSynHighlighterAttributes read fIdentifierAttri write fIdentifierAttri;
-    property AreaAIdentifierAttri: TSynHighlighterAttributes read fAIdentifierAttri write fAIdentifierAttri;
-    property PreprocessorAttri: TSynHighlighterAttributes read fPreprocessorAttri write fPreprocessorAttri;
-    property KeyAttri: TSynHighlighterAttributes read fKeyAttri write fKeyAttri;
-    property NumberAttri: TSynHighlighterAttributes read fNumberAttri write fNumberAttri;
-    property BooleanAttri: TSynHighlighterAttributes read fBooleanAttri write fBooleanAttri;
-    property SpaceAttri: TSynHighlighterAttributes read fSpaceAttri write fSpaceAttri;
-    property StringAttri: TSynHighlighterAttributes read fStringAttri write fStringAttri;
-    property SequenceAttri: TSynHighlighterAttributes read fSequenceAttri write fSequenceAttri;
-    property IndicatorAttri: TSynHighlighterAttributes read fIndicatorAttri write fIndicatorAttri;
-    property TagAreaAttri: TSynHighlighterAttributes read fTagAreaAttri write fTagAreaAttri;
-    property DebugLinesAttri: TSynHighlighterAttributes read fDebugLinesAttri write fDebugLinesAttri;
+    property CommentAttri: TLazEditHighlighterAttributes index attribComment read fCommentAttri write SetAttribute;
+    property IdentifierAttri: TLazEditHighlighterAttributes index attribIdentifier read fIdentifierAttri write SetAttribute;
+    property AreaAIdentifierAttri: TLazEditHighlighterAttributes index attribAIdentifier read fAIdentifierAttri write SetAttribute;
+    property PreprocessorAttri: TLazEditHighlighterAttributes index attribPreprocessor read fPreprocessorAttri write SetAttribute;
+    property KeyAttri: TLazEditHighlighterAttributes index attribKey read fKeyAttri write SetAttribute;
+    property NumberAttri: TLazEditHighlighterAttributes index attribNumber read fNumberAttri write SetAttribute;
+    property BooleanAttri: TLazEditHighlighterAttributes index attribBoolean read fBooleanAttri write SetAttribute;
+    property SpaceAttri: TLazEditHighlighterAttributes index attribSpace read fSpaceAttri write SetAttribute;
+    property StringAttri: TLazEditHighlighterAttributes index attribString read fStringAttri write SetAttribute;
+    property SequenceAttri: TLazEditHighlighterAttributes index attribSequence read fSequenceAttri write SetAttribute;
+    property IndicatorAttri: TLazEditHighlighterAttributes index attribIndicator read fIndicatorAttri write SetAttribute;
+    property TagAreaAttri: TLazEditHighlighterAttributes index attribTagArea read fTagAreaAttri write SetAttribute;
+    property DebugLinesAttri: TLazEditHighlighterAttributes index attribDebugLines read fDebugLinesAttri write SetAttribute;
 
     property AreaAStartPos: LongInt read fCodeStartPos write SetCodeStartPos;
     property AreaBStartPos: LongInt read fCodeMediumPos write SetCodeMediumPos;
@@ -726,9 +744,9 @@ begin
             if KeyComp('LABEL') then
             begin
               I := Run + Length('LABEL');
-              while fLine[I] = ' ' do
+              while LinePtr[I] = ' ' do
                 Inc(I);
-              if (StrLIComp( PChar(@fLine[I]), 'RECORD', Length('RECORD')) = 0)
+              if (StrLIComp( PChar(@LinePtr[I]), 'RECORD', Length('RECORD')) = 0)
                 and (I + Length('RECORD') - 1 <= fCodeEndPos) then
                   Result := tkKey
                 else
@@ -1788,34 +1806,34 @@ begin
   fTokenID := tkSpace;
   repeat
     inc(Run);
-  until not (fLine[Run] in [#1..#32]);
+  until not (LinePtr[Run] in [#1..#32]);
 end;
 
 procedure TSynCobolSyn.FirstCharsProc;
 var
   I: Integer;
 begin
-  if fLine[Run] in [#0, #10, #13] then
-    fProcTable[fLine[Run]]
+  if LinePtr[Run] in [#0, #10, #13] then
+    fProcTable[LinePtr[Run]]
   else
     if Run < fCodeStartPos - 1 then
     begin
       fTokenID := tkSequence;
       repeat
         inc(Run);
-      until (Run = fCodeStartPos - 1) or (fLine[Run] in [#0, #10, #13]);
+      until (Run = fCodeStartPos - 1) or (LinePtr[Run] in [#0, #10, #13]);
     end
     else
     begin
       fTokenID := tkIndicator;
-      case fLine[Run] of
-        '*', '/', 'D': fIndicator := fLine[Run];
+      case LinePtr[Run] of
+        '*', '/', 'D': fIndicator := LinePtr[Run];
         '-': if fRange in [rsQuoteStringMayBe, rsApostStringMayBe] then
              begin
                I := Run + 1;
-               while fLine[I] = ' ' do
+               while LinePtr[I] = ' ' do
                  Inc(I);
-               if (StrLIComp( PChar(@fLine[I]), PChar(StringOfChar(StringChars[fRange], 2)), 2) <> 0)
+               if (StrLIComp( PChar(@LinePtr[I]), PChar(StringOfChar(StringChars[fRange], 2)), 2) <> 0)
                  or (I + 1 > fCodeEndPos) then
                    fRange := rsUnknown;
              end;
@@ -1826,14 +1844,14 @@ end;
 
 procedure TSynCobolSyn.LastCharsProc;
 begin
-  if fLine[Run] in [#0, #10, #13] then
-    fProcTable[fLine[Run]]
+  if LinePtr[Run] in [#0, #10, #13] then
+    fProcTable[LinePtr[Run]]
   else
   begin
     fTokenID := tkTagArea;
     repeat
       inc(Run);
-    until fLine[Run] in [#0, #10, #13];
+    until LinePtr[Run] in [#0, #10, #13];
   end;
 end;
 
@@ -1841,14 +1859,14 @@ procedure TSynCobolSyn.CommentProc;
 begin
   fIndicator := #0;
 
-  if fLine[Run] in [#0, #10, #13] then
-    fProcTable[fLine[Run]]
+  if LinePtr[Run] in [#0, #10, #13] then
+    fProcTable[LinePtr[Run]]
   else
   begin
     fTokenID := tkComment;
     repeat
       Inc(Run);
-    until (fLine[Run] in [#0, #10, #13]) or (Run > fCodeEndPos);
+    until (LinePtr[Run] in [#0, #10, #13]) or (Run > fCodeEndPos);
   end;
 end;
 
@@ -1856,20 +1874,20 @@ procedure TSynCobolSyn.DebugProc;
 begin
   fIndicator := #0;
 
-  if fLine[Run] in [#0, #10, #13] then
-    fProcTable[fLine[Run]]
+  if LinePtr[Run] in [#0, #10, #13] then
+    fProcTable[LinePtr[Run]]
   else
   begin
     fTokenID := tkDebugLines;
     repeat
       Inc(Run);
-    until (fLine[Run] in [#0, #10, #13]) or (Run > fCodeEndPos);
+    until (LinePtr[Run] in [#0, #10, #13]) or (Run > fCodeEndPos);
   end;
 end;
 
 procedure TSynCobolSyn.PointProc;
 begin
-  if (Run < fCodeEndPos) and (FLine[Run + 1] in ['0'..'9', 'e', 'E']) then
+  if (Run < fCodeEndPos) and (LinePtr[Run + 1] in ['0'..'9', 'e', 'E']) then
     NumberProc
   else
     UnknownProc;
@@ -1883,21 +1901,21 @@ begin
   Inc(Run);
   fFloat := False;
 
-  while (FLine[Run] in ['0'..'9', '.', 'e', 'E', '-', '+']) and (Run <= fCodeEndPos) do
+  while (LinePtr[Run] in ['0'..'9', '.', 'e', 'E', '-', '+']) and (Run <= fCodeEndPos) do
   begin
-    case FLine[Run] of
+    case LinePtr[Run] of
       '.':
-        if not (FLine[Run + 1] in ['0'..'9', 'e', 'E']) then
+        if not (LinePtr[Run + 1] in ['0'..'9', 'e', 'E']) then
           Break
         else
           fFloat := True;
       'e', 'E':
-          if not (FLine[Run - 1] in ['0'..'9', '.']) then
+          if not (LinePtr[Run - 1] in ['0'..'9', '.']) then
             Break
           else fFloat := True;
       '-', '+':
         begin
-          if (not fFloat) or (not (FLine[Run - 1] in ['e', 'E'])) then
+          if (not fFloat) or (not (LinePtr[Run - 1] in ['e', 'E'])) then
             Break;
         end;
     end;
@@ -1914,7 +1932,7 @@ procedure TSynCobolSyn.CRProc;
 begin
   fTokenID := tkSpace;
   inc(Run);
-  if fLine[Run] = #10 then
+  if LinePtr[Run] = #10 then
     inc(Run);
 end;
 
@@ -1926,11 +1944,11 @@ end;
 
 procedure TSynCobolSyn.StringOpenProc;
 begin
-  case fLine[Run] of
+  case LinePtr[Run] of
     '"': fRange := rsQuoteString;
     '''': fRange := rsApostString;
     else
-      if fLine[Run + 1] = '=' then
+      if LinePtr[Run + 1] = '=' then
       begin
         fRange := rsPseudoText;
         Inc(Run);
@@ -1953,8 +1971,8 @@ begin
 
   if Run <= fCodeEndPos then
   repeat
-    if (fLine[Run] = StringChars[fRange])
-      and ((fLine[Run] <> '=') or ((Run > 0) and (fLine[Run - 1] = '='))) then
+    if (LinePtr[Run] = StringChars[fRange])
+      and ((LinePtr[Run] <> '=') or ((Run > 0) and (LinePtr[Run - 1] = '='))) then
     begin
       if (Run = fCodeEndPos) and (fRange in [rsQuoteString, rsApostString]) then
         Inc(fRange, 3)
@@ -1963,22 +1981,22 @@ begin
       Inc(Run);
       Break;
     end;
-    if not (fLine[Run] in [#0, #10, #13]) then
+    if not (LinePtr[Run] in [#0, #10, #13]) then
       Inc(Run);
-  until (fLine[Run] in [#0, #10, #13]) or (Run > fCodeEndPos);
+  until (LinePtr[Run] in [#0, #10, #13]) or (Run > fCodeEndPos);
 end;
 
 procedure TSynCobolSyn.StringEndProc;
 begin
-  if fLine[Run] in [#0, #10, #13] then
-    fProcTable[fLine[Run]]
+  if LinePtr[Run] in [#0, #10, #13] then
+    fProcTable[LinePtr[Run]]
   else
   begin
     fTokenID := tkString;
 
     if (fRange <> rsPseudoText) and (Run <= fCodeEndPos) then
     repeat
-      if (fLine[Run] = StringChars[fRange]) then
+      if (LinePtr[Run] = StringChars[fRange]) then
       begin
         if fRange in [rsQuoteString, rsApostString] then
           Inc(Run)
@@ -1990,7 +2008,7 @@ begin
         Break;
       end;
       Inc(Run);
-    until (fLine[Run] in [#0, #10, #13]) or (Run > fCodeEndPos);
+    until (LinePtr[Run] in [#0, #10, #13]) or (Run > fCodeEndPos);
 
     StringProc;
   end;
@@ -2000,62 +2018,61 @@ constructor TSynCobolSyn.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
 
-  fCommentAttri := TSynHighLighterAttributes.Create(SYNS_AttrComment);
+  fCommentAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrComment);
   fCommentAttri.Style := [fsItalic];
   fCommentAttri.Foreground := clGray;
   AddAttribute(fCommentAttri);
 
-  fIdentifierAttri := TSynHighLighterAttributes.Create(SYNS_AttrIdentifier);
+  fIdentifierAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrIdentifier);
   AddAttribute(fIdentifierAttri);
 
-  fAIdentifierAttri := TSynHighLighterAttributes.Create(SYNS_AttrAreaAIdentifier);
+  fAIdentifierAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrAreaAIdentifier);
   fAIdentifierAttri.Foreground := clTeal;
   fAIdentifierAttri.Style := [fsBold];
   AddAttribute(fAIdentifierAttri);
 
-  fPreprocessorAttri := TSynHighLighterAttributes.Create(SYNS_AttrPreprocessor);
+  fPreprocessorAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrPreprocessor);
   fPreprocessorAttri.Foreground := clMaroon;
   AddAttribute(fPreprocessorAttri);
 
-  fKeyAttri := TSynHighLighterAttributes.Create(SYNS_AttrReservedWord);
+  fKeyAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrReservedWord);
   fKeyAttri.Style := [fsBold];
   AddAttribute(fKeyAttri);
 
-  fNumberAttri := TSynHighLighterAttributes.Create(SYNS_AttrNumber);
+  fNumberAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrNumber);
   fNumberAttri.Foreground := clGreen;
   AddAttribute(fNumberAttri);
 
-  fBooleanAttri := TSynHighLighterAttributes.Create(SYNS_AttrBoolean);
+  fBooleanAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrBoolean);
   fBooleanAttri.Foreground := clGreen;
   AddAttribute(fBooleanAttri);
 
-  fSpaceAttri := TSynHighLighterAttributes.Create(SYNS_AttrSpace);
+  fSpaceAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrSpace);
   AddAttribute(fSpaceAttri);
 
-  fStringAttri := TSynHighLighterAttributes.Create(SYNS_AttrString);
+  fStringAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrString);
   fStringAttri.Foreground := clBlue;
   AddAttribute(fStringAttri);
 
-  fSequenceAttri := TSynHighLighterAttributes.Create(SYNS_AttrSequence);
+  fSequenceAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrSequence);
   fSequenceAttri.Foreground := clDkGray;
   AddAttribute(fSequenceAttri);
 
-  fIndicatorAttri := TSynHighLighterAttributes.Create(SYNS_AttrIndicator);
+  fIndicatorAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrIndicator);
   fIndicatorAttri.Foreground := clRed;
   AddAttribute(fIndicatorAttri);
 
-  fTagAreaAttri := TSynHighLighterAttributes.Create(SYNS_AttrTagArea);
+  fTagAreaAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrTagArea);
   fTagAreaAttri.Foreground := clMaroon;
   AddAttribute(fTagAreaAttri);
 
-  fDebugLinesAttri := TSynHighLighterAttributes.Create(SYNS_AttrDebugLines);
+  fDebugLinesAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrDebugLines);
   fDebugLinesAttri.Foreground := clDkGray;
   AddAttribute(fDebugLinesAttri);
 
   SetAttributesOnChange(@DefHighlightChange);
   InitIdent;
   MakeMethodTables;
-  fDefaultFilter := SYNS_FilterCOBOL;
   fRange := rsUnknown;
   fIndicator := #0;
 
@@ -2064,30 +2081,49 @@ begin
   fCodeEndPos := 71;
 end;
 
-procedure TSynCobolSyn.SetLine(const NewValue: String; LineNumber: Integer);
+procedure TSynCobolSyn.SetAttribute(AnIndex: TSynCobolAttribute; AValue: TLazEditHighlighterAttributes);
 begin
-  fLine := PChar(NewValue);
+  case AnIndex of
+    attribComment:      fCommentAttri.Assign(AValue);
+    attribIdentifier:   fIdentifierAttri.Assign(AValue);
+    attribAIdentifier:  fAIdentifierAttri.Assign(AValue);
+    attribPreprocessor: fPreprocessorAttri.Assign(AValue);
+    attribKey:          fKeyAttri.Assign(AValue);
+    attribNumber:       fNumberAttri.Assign(AValue);
+    attribBoolean:      fBooleanAttri.Assign(AValue);
+    attribSpace:        fSpaceAttri.Assign(AValue);
+    attribString:       fStringAttri.Assign(AValue);
+    attribSequence:     fSequenceAttri.Assign(AValue);
+    attribIndicator:    fIndicatorAttri.Assign(AValue);
+    attribTagArea:      fTagAreaAttri.Assign(AValue);
+    attribDebugLines:   fDebugLinesAttri.Assign(AValue);
+  end;
+end;
+
+procedure TSynCobolSyn.InitForScanningLine;
+begin
+  inherited;
   Run := 0;
-  fLineNumber := LineNumber;
+  fIndicator := #0;
   Next;
 end;
 
 procedure TSynCobolSyn.IdentProc;
 begin
-  if (UpCase(fLine[Run]) in ['X', 'G'])
-    and (Run < fCodeEndPos) and (fLine[Run + 1] in ['"', '''']) then
+  if (UpCase(LinePtr[Run]) in ['X', 'G'])
+    and (Run < fCodeEndPos) and (LinePtr[Run + 1] in ['"', '''']) then
   begin
     Inc(Run);
     StringOpenProc;
   end
   else
   begin
-    fTokenID := IdentKind((fLine + Run));
+    fTokenID := IdentKind((LinePtr + Run));
     if (fTokenID = tkIdentifier) and (Run < fCodeMediumPos) then
       fTokenID := tkAIdentifier;
     inc(Run, fStringLen);
 
-    while Identifiers[fLine[Run]] and (Run <= fCodeEndPos) do
+    while Identifiers[LinePtr[Run]] and (Run <= fCodeEndPos) do
       Inc(Run);
   end;
 end;
@@ -2095,6 +2131,8 @@ end;
 procedure TSynCobolSyn.UnknownProc;
 begin
   inc(Run);
+  while LinePtr[Run] in [#128..#191] do
+    inc(Run);
   fTokenID := tkUnknown;
 end;
 
@@ -2117,20 +2155,45 @@ begin
           else
             begin
               fRange := rsUnknown;
-              fProcTable[fLine[Run]];
+              fProcTable[LinePtr[Run]];
             end;
           end;
     end;
 end;
 
-function TSynCobolSyn.GetDefaultAttribute(Index :integer) :TSynHighlighterAttributes;
+function TSynCobolSyn.GetTokenClass: TLazEditTokenClass;
 begin
-  case Index of
-    SYN_ATTR_COMMENT    : Result := fCommentAttri;
-    SYN_ATTR_IDENTIFIER : Result := fIdentifierAttri;
-    SYN_ATTR_KEYWORD    : Result := fKeyAttri;
-    SYN_ATTR_STRING     : Result := fStringAttri;
-    SYN_ATTR_WHITESPACE : Result := fSpaceAttri;
+  case fTokenID of
+    tkComment,
+    tkSequence,
+    tkTagArea,
+    tkDebugLines:   Result := tcComment;
+    tkIdentifier,
+    tkAIdentifier:  Result := tcIdentifier;
+    tkPreprocessor: Result := tcDirective;
+    tkKey:          Result := tcKeyword;
+    tkBoolean,
+    tkNumber:       Result := tcNumber;
+    tkSpace:        Result := tcWhiteSpace;
+    tkString:       Result := tcString;
+    tkIndicator:    Result := tcSymbol;
+  else
+    Result := tcUnknown;
+  end;
+end;
+
+function TSynCobolSyn.GetTokenClassAttribute(ATkClass: TLazEditTokenClass;
+  ATkDetails: TLazEditTokenDetails): TLazEditTextAttribute;
+begin
+  case ATkClass of
+    tcComment:    Result := fCommentAttri;
+    tcIdentifier: Result := fIdentifierAttri;
+    tcDirective:  Result := fPreprocessorAttri;
+    tcKeyword:    Result := fKeyAttri;
+    tcNumber:     Result := fNumberAttri;
+    tcWhiteSpace: Result := fSpaceAttri;
+    tcString:     Result := fStringAttri;
+    tcSymbol:     Result := fIndicatorAttri;
   else
     Result := nil;
   end;
@@ -2146,23 +2209,21 @@ var
   Len: LongInt;
 begin
   Len := Run - fTokenPos;
-  SetString(Result, (FLine + fTokenPos), Len);
+  SetString(Result, (LinePtr + fTokenPos), Len);
 end;
 
-{$IFDEF SYN_LAZARUS}
-procedure TSynCobolSyn.GetTokenEx(out TokenStart :PChar; out TokenLength :integer);
+procedure TSynCobolSyn.GetTokenEx(out TokenStart: PChar; out TokenLength: integer);
 begin
   TokenLength := Run - fTokenPos;
-  TokenStart  := FLine + fTokenPos;
+  TokenStart  := LinePtr + fTokenPos;
 end;
-{$ENDIF}
 
 function TSynCobolSyn.GetTokenID: TtkTokenKind;
 begin
   Result := fTokenId;
 end;
 
-function TSynCobolSyn.GetTokenAttribute :TSynHighlighterAttributes;
+function TSynCobolSyn.GetTokenAttribute: TLazEditTextAttribute;
 begin
   case GetTokenID of
     tkComment: Result := fCommentAttri;
@@ -2284,9 +2345,9 @@ begin
             '007800*    be highlighted properly.';
 end;
 
-function TSynCobolSyn.IsFilterStored: Boolean;
+function TSynCobolSyn.GetInitialDefaultFileFilterMask: string;
 begin
-  Result := fDefaultFilter <> SYNS_FilterCOBOL;
+  Result := SYNS_FilterCOBOL;
 end;
 
 procedure TSynCobolSyn.SetCodeStartPos(Value: LongInt);

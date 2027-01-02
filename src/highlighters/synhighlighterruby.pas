@@ -60,6 +60,8 @@ uses
   Graphics,
   SynEditTypes,
   SynEditHighlighter,
+  LazEditTextAttributes,
+  LazEditHighlighter,
 {$ENDIF}
   SysUtils,
   Classes;
@@ -84,29 +86,39 @@ type
 
 type
   TSynRubySyn = class(TSynCustomHighlighter)
+  private type
+    TSynRubyAttribute = (
+      attribComment,
+      attribIdentifier,
+      attribKey,
+      attribSecondKey,
+      attribNumber,
+      attribSpace,
+      attribString,
+      attribSymbol
+    );
   private
     fRange: TRangeState;
 {$IFDEF SYN_HEREDOC}
     fHeredocLength : Byte;
     fHeredocChecksum : Word;
 {$ENDIF}
-    fLine: PChar;
     fProcTable: array[#0..#255] of TProcTableProc;
     Run: LongInt;
     fTokenPos: Integer;
     FTokenID: TtkTokenKind;
-    fLineNumber: Integer;
-    fStringAttri: TSynHighlighterAttributes;
-    fSymbolAttri: TSynHighlighterAttributes;
-    fKeyAttri: TSynHighlighterAttributes;
-    fSecondKeyAttri: TSynHighlighterAttributes;
-    fNumberAttri: TSynHighlighterAttributes;
-    fCommentAttri: TSynHighlighterAttributes;
-    fSpaceAttri: TSynHighlighterAttributes;
-    fIdentifierAttri: TSynHighlighterAttributes;
+    fStringAttri: TLazEditHighlighterAttributes;
+    fSymbolAttri: TLazEditHighlighterAttributes;
+    fKeyAttri: TLazEditHighlighterAttributes;
+    fSecondKeyAttri: TLazEditHighlighterAttributes;
+    fNumberAttri: TLazEditHighlighterAttributes;
+    fCommentAttri: TLazEditHighlighterAttributes;
+    fSpaceAttri: TLazEditHighlighterAttributes;
+    fIdentifierAttri: TLazEditHighlighterAttributes;
     fKeyWords: TStrings;
     fSecondKeys: TStrings;
 
+    procedure SetAttribute(AnIndex: TSynRubyAttribute; AValue: TLazEditHighlighterAttributes);
     procedure BraceOpenProc;
     procedure PointCommaProc;
     procedure CRProc;
@@ -127,49 +139,41 @@ type
     procedure SetSecondKeys(const Value: TStrings);
   protected
     function GetSampleSource: string; override;
-    function IsFilterStored: Boolean; override;
+    function GetInitialDefaultFileFilterMask: string; override;
   public
     class function GetLanguageName: string; override;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
-    function GetDefaultAttribute(Index: integer): TSynHighlighterAttributes;
-      override;
+    function GetTokenClassAttribute(ATkClass: TLazEditTokenClass;
+      ATkDetails: TLazEditTokenDetails = []): TLazEditTextAttribute; override;
+    function GetTokenClass: TLazEditTokenClass; override;
     function GetEol: Boolean; override;
     function GetRange: Pointer; override;
     function GetTokenID: TtkTokenKind;
     function IsKeyword(const AKeyword: string): boolean; override;
     function IsSecondKeyWord(aToken: string): Boolean;
-    {$IFDEF SYN_LAZARUS}
     procedure GetTokenEx(out TokenStart: PChar; out TokenLength: integer); override;
-    {$ENDIF}
 
 //    procedure SetLine(NewValue: string; LineNumber:Integer); override;
-    procedure SetLine(const NewValue: String; LineNumber: Integer); override;
+    procedure InitForScanningLine; override;
     function GetToken: string; override;
-    function GetTokenAttribute: TSynHighlighterAttributes; override;
+    function GetTokenAttribute: TLazEditTextAttribute; override;
     function GetTokenKind: integer; override;
     function GetTokenPos: Integer; override;
     procedure Next; override;
     procedure SetRange(Value: Pointer); override;
     procedure ResetRange; override;
   published
-    property CommentAttri: TSynHighlighterAttributes read fCommentAttri
-      write fCommentAttri;
-    property IdentifierAttri: TSynHighlighterAttributes read fIdentifierAttri
-      write fIdentifierAttri;
-    property KeyAttri: TSynHighlighterAttributes read fKeyAttri write fKeyAttri;
-    property SecondKeyAttri: TSynHighlighterAttributes read fSecondKeyAttri
-      write fSecondKeyAttri;
+    property CommentAttri: TLazEditHighlighterAttributes index attribComment read fCommentAttri write SetAttribute;
+    property IdentifierAttri: TLazEditHighlighterAttributes index attribIdentifier read fIdentifierAttri write SetAttribute;
+    property KeyAttri: TLazEditHighlighterAttributes index attribKey read fKeyAttri write SetAttribute;
+    property SecondKeyAttri: TLazEditHighlighterAttributes index attribSecondKey read fSecondKeyAttri write SetAttribute;
     property SecondKeyWords: TStrings read fSecondKeys write SetSecondKeys;
-    property NumberAttri: TSynHighlighterAttributes read fNumberAttri
-      write fNumberAttri;
-    property SpaceAttri: TSynHighlighterAttributes read fSpaceAttri
-      write fSpaceAttri;
-    property StringAttri: TSynHighlighterAttributes read fStringAttri
-      write fStringAttri;
-    property SymbolAttri: TSynHighlighterAttributes read fSymbolAttri
-      write fSymbolAttri;
+    property NumberAttri: TLazEditHighlighterAttributes index attribNumber read fNumberAttri write SetAttribute;
+    property SpaceAttri: TLazEditHighlighterAttributes index attribSpace read fSpaceAttri write SetAttribute;
+    property StringAttri: TLazEditHighlighterAttributes index attribString read fStringAttri write SetAttribute;
+    property SymbolAttri: TLazEditHighlighterAttributes index attribSymbol read fSymbolAttri write SetAttribute;
   end;
 
 implementation
@@ -283,6 +287,21 @@ begin
     end;
 end;
 
+procedure TSynRubySyn.SetAttribute(AnIndex: TSynRubyAttribute;
+  AValue: TLazEditHighlighterAttributes);
+begin
+  case AnIndex of
+    attribComment: fCommentAttri.Assign(AValue);
+    attribIdentifier: fIdentifierAttri.Assign(AValue);
+    attribKey: fKeyAttri.Assign(AValue);
+    attribSecondKey: fSecondKeyAttri.Assign(AValue);
+    attribNumber: fNumberAttri.Assign(AValue);
+    attribSpace: fSpaceAttri.Assign(AValue);
+    attribString: fStringAttri.Assign(AValue);
+    attribSymbol: fSymbolAttri.Assign(AValue);
+  end;
+end;
+
 constructor TSynRubySyn.Create(AOwner: TComponent);
 var
   i: integer;
@@ -298,32 +317,31 @@ begin
     for i := 1 to RubyKeysCount do
       fKeyWords.Add(RubyKeys[i]);
 
-  fCommentAttri := TSynHighlighterAttributes.Create(SYNS_AttrComment);
+  fCommentAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrComment);
   fCommentAttri.Foreground := clMaroon;
   AddAttribute(fCommentAttri);
-  fIdentifierAttri := TSynHighlighterAttributes.Create(SYNS_AttrIdentifier);
+  fIdentifierAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrIdentifier);
   AddAttribute(fIdentifierAttri);
-  fKeyAttri := TSynHighlighterAttributes.Create(SYNS_AttrReservedWord);
+  fKeyAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrReservedWord);
   fKeyAttri.Foreground := clBlue;
   AddAttribute(fKeyAttri);
-  fSecondKeyAttri := TSynHighlighterAttributes.Create(SYNS_AttrSecondReservedWord);
+  fSecondKeyAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrSecondReservedWord);
   AddAttribute(fSecondKeyAttri);
-  fNumberAttri := TSynHighlighterAttributes.Create(SYNS_AttrNumber);
+  fNumberAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrNumber);
   fNumberAttri.Foreground := clGreen;
   AddAttribute(fNumberAttri);
-  fSpaceAttri := TSynHighlighterAttributes.Create(SYNS_AttrSpace);
+  fSpaceAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrSpace);
   AddAttribute(fSpaceAttri);
-  fStringAttri := TSynHighlighterAttributes.Create(SYNS_AttrString);
+  fStringAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrString);
   fStringAttri.Foreground := clPurple;
   AddAttribute(fStringAttri);
-  fSymbolAttri := TSynHighlighterAttributes.Create(SYNS_AttrSymbol);
+  fSymbolAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrSymbol);
   fSymbolAttri.Foreground := clBlue;
   AddAttribute(fSymbolAttri);
   SetAttributesOnChange({$ifdef FPC} @ {$endif}DefHighlightChange);
 
   MakeMethodTables;
   fRange := rsUnknown;
-  fDefaultFilter := SYNS_FilterRuby;
 end; { Create }
 
 destructor TSynRubySyn.Destroy;
@@ -333,21 +351,18 @@ begin
   inherited Destroy;
 end; { Destroy }
 
-{$IFDEF SYN_LAZARUS}
 procedure TSynRubySyn.GetTokenEx(out TokenStart: PChar; out TokenLength: integer);
 begin
   TokenLength := Run - fTokenPos;
-  TokenStart  := FLine + fTokenPos;
+  TokenStart  := LinePtr + fTokenPos;
 end;
-{$ENDIF}
 
-procedure TSynRubySyn.SetLine(const NewValue: String; LineNumber:Integer);
+procedure TSynRubySyn.InitForScanningLine;
 begin
-  fLine := PChar(NewValue);
+  inherited;
   Run := 0;
-  fLineNumber := LineNumber;
   Next;
-end; { SetLine }
+end;
 
 procedure TSynRubySyn.BraceOpenProc;
 begin
@@ -364,7 +379,7 @@ end;
 procedure TSynRubySyn.CRProc;
 begin
   fTokenID := tkSpace;
-  case FLine[Run + 1] of
+  case LinePtr[Run + 1] of
     #10: inc(Run, 2);
   else inc(Run);
   end;
@@ -372,7 +387,7 @@ end;
 
 procedure TSynRubySyn.IdentProc;
 begin
-  while Identifiers[fLine[Run]] do inc(Run);
+  while Identifiers[LinePtr[Run]] do inc(Run);
   if IsKeyWord(GetToken) then begin
     fTokenId := tkKey;
     Exit;
@@ -400,32 +415,32 @@ var
 {$ENDIF}
 begin
 {$IFDEF SYN_HEREDOC}
-  if FLine[Run + 1] = '<' then
+  if LinePtr[Run + 1] = '<' then
   begin
     fTokenID := tkSymbol;
 
     SkipRun := 0;
     QuoteChar := #0;
-    if (FLine[Run + 2] = '-') and (FLine[Run + 3] in ['"', '''', '`']) then
+    if (LinePtr[Run + 2] = '-') and (LinePtr[Run + 3] in ['"', '''', '`']) then
     begin
       SkipRun := 2;
-      QuoteChar := FLine[Run + 3];
+      QuoteChar := LinePtr[Run + 3];
     end
     else
-    if (FLine[Run + 2] in ['-', '"', '''', '`']) then
+    if (LinePtr[Run + 2] in ['-', '"', '''', '`']) then
     begin
       SkipRun := 1;
-      if FLine[Run + 2] <> '-' then
-        QuoteChar := FLine[Run + 2];
+      if LinePtr[Run + 2] <> '-' then
+        QuoteChar := LinePtr[Run + 2];
     end;
-    IndentedHeredoc := (SkipRun > 0) and (FLine[Run + 2] = '-');
+    IndentedHeredoc := (SkipRun > 0) and (LinePtr[Run + 2] = '-');
 
-    if (FLine[Run + SkipRun + 2] in AlphaNumericChars) then
+    if (LinePtr[Run + SkipRun + 2] in AlphaNumericChars) then
     begin
       inc(Run, 2);
 
       i := Run;
-      while FLine[SkipRun + i] in AlphaNumericChars do Inc(i);
+      while LinePtr[SkipRun + i] in AlphaNumericChars do Inc(i);
       Len := i - Run;
 
       if Len > 255 then
@@ -434,7 +449,7 @@ begin
         Exit;
       end;
 
-      if (QuoteChar <> #0) and (FLine[Run + SkipRun + Len] <> QuoteChar) then
+      if (QuoteChar <> #0) and (LinePtr[Run + SkipRun + Len] <> QuoteChar) then
       begin
         fTokenID := tkUnknown;
         Exit;
@@ -445,7 +460,7 @@ begin
       else
         fRange := rsHeredoc;
       fHeredocLength := Len;
-      fHeredocChecksum := CalcFCS(FLine[Run + SkipRun], Len);
+      fHeredocChecksum := CalcFCS(LinePtr[Run + SkipRun], Len);
 
       Inc(Run, SkipRun + Len);
       fTokenID := tkString;
@@ -470,11 +485,11 @@ procedure TSynRubySyn.NumberProc;
 begin
   inc(Run);
   fTokenID := tkNumber;
-  while FLine[Run] in ['0'..'9', '.', 'e', 'E'] do
+  while LinePtr[Run] in ['0'..'9', '.', 'e', 'E'] do
   begin
-    case FLine[Run] of
+    case LinePtr[Run] of
       '.':
-        if FLine[Run + 1] = '.' then break;
+        if LinePtr[Run + 1] = '.' then break;
     end;
     inc(Run);
   end;
@@ -488,7 +503,7 @@ end;
 
 procedure TSynRubySyn.SlashProc;
 begin
-  case FLine[Run] of
+  case LinePtr[Run] of
     '/':
       begin
         inc(Run);
@@ -502,9 +517,9 @@ begin
   else
     begin
       fTokenID := tkComment;
-      while FLine[Run] <> #0 do
+      while LinePtr[Run] <> #0 do
       begin
-        case FLine[Run] of
+        case LinePtr[Run] of
           #10, #13: break;
         end;
         inc(Run);
@@ -517,7 +532,7 @@ procedure TSynRubySyn.SpaceProc;
 begin
   inc(Run);
   fTokenID := tkSpace;
-  while FLine[Run] in [#1..#9, #11, #12, #14..#32] do inc(Run);
+  while LinePtr[Run] in [#1..#9, #11, #12, #14..#32] do inc(Run);
 end;
 
 procedure TSynRubySyn.StringProc;
@@ -541,22 +556,22 @@ begin
 //the next occurrence of the same delimiter.
 
   fTokenID := tkString;
-  QuoteChar := FLine[Run];      // either " or '
-  if (FLine[Run + 1] = QuoteChar) and (FLine[Run + 2] = QuoteChar)
+  QuoteChar := LinePtr[Run];      // either " or '
+  if (LinePtr[Run + 1] = QuoteChar) and (LinePtr[Run + 2] = QuoteChar)
     then inc(Run, 2);
   repeat
-    case FLine[Run] of
+    case LinePtr[Run] of
       #0, #10, #13: break;
     end;
     inc(Run);
-  until FLine[Run] = QuoteChar;
-  if FLine[Run] <> #0 then inc(Run);
+  until LinePtr[Run] = QuoteChar;
+  if LinePtr[Run] <> #0 then inc(Run);
 end;
 
 procedure TSynRubySyn.UnknownProc;
 begin
 {$IFDEF SYN_MBCSSUPPORT}
-  if FLine[Run] in LeadBytes then
+  if LinePtr[Run] in LeadBytes then
     Inc(Run, 2)
   else
 {$ENDIF}
@@ -569,35 +584,35 @@ procedure TSynRubySyn.HeredocProc;
 
   procedure SkipToEOL;
   begin
-    case FLine[Run] of
+    case LinePtr[Run] of
        #0 : NullProc;
       #10 : LFProc;
       #13 : CRProc;
     else
       repeat
         inc(Run);
-      until FLine[Run] in [#0, #10, #13];
+      until LinePtr[Run] in [#0, #10, #13];
     end;
   end;
 
 var
   i : Integer;
 begin
-  if (FLine[Run] in [#0, #10, #13]) and (fTokenPos = Run) then
+  if (LinePtr[Run] in [#0, #10, #13]) and (fTokenPos = Run) then
   begin
-    fProcTable[ FLine[Run] ];
+    fProcTable[ LinePtr[Run] ];
     Exit;
   end;
   fTokenID := tkString;
 
   if fRange = rsIndentedHeredoc then
-    while FLine[Run] in [#9, #32] do Inc(Run);
+    while LinePtr[Run] in [#9, #32] do Inc(Run);
 
   if ((Run = 0) and (fRange = rsHeredoc)) or (fRange = rsIndentedHeredoc) then
   begin
     i := 0;
 
-    while not (FLine[Run + i] in [#0, #10, #13]) do
+    while not (LinePtr[Run + i] in [#0, #10, #13]) do
     begin
       if i > fHeredocLength then
       begin
@@ -613,7 +628,7 @@ begin
       Exit;
     end;
 
-    if (CalcFCS(FLine[Run], i) = fHeredocChecksum) then
+    if (CalcFCS(LinePtr[Run], i) = fHeredocChecksum) then
     begin
       fRange := rsUnknown;
       Run := Run + i;
@@ -633,17 +648,34 @@ begin
     HeredocProc
   else
 {$ENDIF}
-    fProcTable[fLine[Run]];
+    fProcTable[LinePtr[Run]];
 end;
 
-function TSynRubySyn.GetDefaultAttribute(Index: integer): TSynHighlighterAttributes;
+function TSynRubySyn.GetTokenClass: TLazEditTokenClass;
 begin
-  case Index of
-    SYN_ATTR_COMMENT: Result := fCommentAttri;
-    SYN_ATTR_IDENTIFIER: Result := fIdentifierAttri;
-    SYN_ATTR_KEYWORD: Result := fKeyAttri;
-    SYN_ATTR_STRING: Result := fStringAttri;
-    SYN_ATTR_WHITESPACE: Result := fSpaceAttri;
+  case fTokenID of
+    tkComment: Result := tcComment;
+    tkIdentifier: Result := tcIdentifier;
+    tkKey,
+    tkSecondKey: Result := tcKeyword;
+    tkNumber: Result := tcNumber;
+    tkSpace: Result := tcWhiteSpace;
+    tkString: Result := tcString;
+    tkSymbol: Result := tcSymbol;
+  else
+    Result := tcUnknown;
+  end;
+end;
+
+function TSynRubySyn.GetTokenClassAttribute(ATkClass: TLazEditTokenClass;
+  ATkDetails: TLazEditTokenDetails): TLazEditTextAttribute;
+begin
+  case ATkClass of
+    tcComment: Result := fCommentAttri;
+    tcIdentifier: Result := fIdentifierAttri;
+    tcKeyword: Result := fKeyAttri;
+    tcString: Result := fStringAttri;
+    tcWhiteSpace: Result := fSpaceAttri;
   else
     Result := nil;
   end;
@@ -681,7 +713,7 @@ var
   Len: LongInt;
 begin
   Len := Run - fTokenPos;
-  SetString(Result, (FLine + fTokenPos), Len);
+  SetString(Result, (LinePtr + fTokenPos), Len);
 end;
 
 function TSynRubySyn.GetTokenID: TtkTokenKind;
@@ -689,7 +721,7 @@ begin
   Result := fTokenId;
 end;
 
-function TSynRubySyn.GetTokenAttribute: TSynHighlighterAttributes;
+function TSynRubySyn.GetTokenAttribute: TLazEditTextAttribute;
 begin
   case fTokenID of
     tkComment: Result := fCommentAttri;
@@ -761,9 +793,9 @@ begin
   DefHighLightChange(nil);
 end;
 
-function TSynRubySyn.IsFilterStored: Boolean;
+function TSynRubySyn.GetInitialDefaultFileFilterMask: string;
 begin
-  Result := fDefaultFilter <> SYNS_FilterRuby;
+  Result := SYNS_FilterRuby;
 end;
 
 class function TSynRubySyn.GetLanguageName: string;

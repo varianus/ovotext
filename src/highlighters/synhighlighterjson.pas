@@ -39,6 +39,9 @@ uses
   Graphics,
   SynEditTypes,
   SynEditHighlighter,
+  LazEditTextAttributes,
+  LazEditHighlighter,
+  SysUtils,
   Classes;
 
 
@@ -53,22 +56,29 @@ type
   { TSynJSONSyn }
 
   TSynJSONSyn = class(TSynCustomHighLighter)
+  private type
+    TSynJSONAttribute = (
+      attribAttribute,
+      attribReserved,
+      attribNumber,
+      attribSpace,
+      attribSymbol,
+      attribValue
+    );
   private
     FRange: TRangeState;
     fTokenPos :Integer;
     FTokenID: TtkTokenKind;
-    FReservedAttri: TSynHighlighterAttributes;
-    FAttributeAttri: TSynHighlighterAttributes;
-    FValueAttri: TSynHighlighterAttributes;
-    FNumberAttri: TSynHighlighterAttributes;
-    FSpaceAttri: TSynHighlighterAttributes;
-    FSymbolAttri: TSynHighlighterAttributes;
+    FReservedAttri: TLazEditHighlighterAttributes;
+    FAttributeAttri: TLazEditHighlighterAttributes;
+    FValueAttri: TLazEditHighlighterAttributes;
+    FNumberAttri: TLazEditHighlighterAttributes;
+    FSpaceAttri: TLazEditHighlighterAttributes;
+    FSymbolAttri: TLazEditHighlighterAttributes;
     Run :LongInt;
-    fLineRef :string;
-    fLine :PChar;
-    fLineNumber :Integer;
     fLineLen :Integer;
 
+    procedure SetAttribute(AnIndex: TSynJSONAttribute; AValue: TLazEditHighlighterAttributes);
     procedure CloseArrayProc;
     procedure CloseObjectProc;
     procedure ColonProc;
@@ -87,20 +97,21 @@ type
     procedure UnknownProc;
   protected
     function GetSampleSource: string; override;
-    function IsFilterStored: Boolean; override;
-    procedure SetLine(const NewValue: string; LineNumber: Integer); override;
+    function GetInitialDefaultFileFilterMask: string; override;
+    procedure InitForScanningLine; override;
   public
     class function GetLanguageName: string; override;
     class function GetFriendlyLanguageName: string;
   public
     constructor Create(AOwner: TComponent); override;
-    function GetDefaultAttribute(Index: Integer): TSynHighlighterAttributes;
-      override;
+    function GetTokenClassAttribute(ATkClass: TLazEditTokenClass;
+      ATkDetails: TLazEditTokenDetails = []): TLazEditTextAttribute; override;
+    function GetTokenClass: TLazEditTokenClass; override;
     function GetEol: Boolean; override;
     function GetRange: Pointer; override;
     function GetToken: String; override;
     function GetTokenID: TtkTokenKind;
-    function GetTokenAttribute: TSynHighlighterAttributes; override;
+    function GetTokenAttribute: TLazEditTextAttribute; override;
     function GetTokenKind: Integer; override;
     procedure Next; override;
     procedure SetRange(Value: Pointer); override;
@@ -108,18 +119,12 @@ type
     procedure GetTokenEx(out TokenStart: PChar; out TokenLength: integer); override;
     function GetTokenPos: Integer; override;
   published
-    property AttributeAttri: TSynHighlighterAttributes read FAttributeAttri
-      write FAttributeAttri;
-    property ReservedAttri: TSynHighlighterAttributes read FReservedAttri
-      write FReservedAttri;
-    property NumberAttri: TSynHighlighterAttributes read FNumberAttri
-      write FNumberAttri;
-    property SpaceAttri: TSynHighlighterAttributes read FSpaceAttri
-      write FSpaceAttri;
-    property SymbolAttri: TSynHighlighterAttributes read FSymbolAttri
-      write FSymbolAttri;
-    property ValueAttri: TSynHighlighterAttributes read FValueAttri
-      write FValueAttri;
+    property AttributeAttri: TLazEditHighlighterAttributes index attribAttribute read FAttributeAttri write SetAttribute;
+    property ReservedAttri: TLazEditHighlighterAttributes index attribReserved read FReservedAttri write SetAttribute;
+    property NumberAttri: TLazEditHighlighterAttributes index attribNumber read FNumberAttri write SetAttribute;
+    property SpaceAttri: TLazEditHighlighterAttributes index attribSpace read FSpaceAttri write SetAttribute;
+    property SymbolAttri: TLazEditHighlighterAttributes index attribSymbol read FSymbolAttri write SetAttribute;
+    property ValueAttri: TLazEditHighlighterAttributes index attribValue read FValueAttri write SetAttribute;
   end;
 
 implementation
@@ -132,7 +137,20 @@ uses
 { TSynJSONSyn }
 function TSynJSONSyn.IsLineEnd(_Run: Integer): Boolean;
 begin
-  Result := (_Run >= FLineLen) or (FLine[_Run] = #10) or (FLine[_Run] = #13);
+  Result := (_Run >= FLineLen) or (LinePtr[_Run] = #10) or (LinePtr[_Run] = #13);
+end;
+
+procedure TSynJSONSyn.SetAttribute(AnIndex: TSynJSONAttribute;
+  AValue: TLazEditHighlighterAttributes);
+begin
+  case AnIndex of
+    attribAttribute: FAttributeAttri.Assign(AValue);
+    attribReserved: FReservedAttri.Assign(AValue);
+    attribNumber: FNumberAttri.Assign(AValue);
+    attribSpace: FSpaceAttri.Assign(AValue);
+    attribSymbol: FSymbolAttri.Assign(AValue);
+    attribValue: FValueAttri.Assign(AValue);
+  end;
 end;
 
 constructor TSynJSONSyn.Create(AOwner: TComponent);
@@ -142,36 +160,35 @@ begin
   //FCaseSensitive := True;
 
   // Attribute
-  FAttributeAttri := TSynHighlighterAttributes.Create(SYNS_AttrAttributeName);
+  FAttributeAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrAttributeName);
   FAttributeAttri.Foreground := clNavy;
   AddAttribute(FAttributeAttri);
 
   // reserved words ("true", "false", "null")
-  FReservedAttri := TSynHighlighterAttributes.Create(SYNS_AttrReservedWord);
+  FReservedAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrReservedWord);
   FReservedAttri.Style := [fsBold];
   AddAttribute(FReservedAttri);
 
   // numbers
-  FNumberAttri := TSynHighlighterAttributes.Create(SYNS_AttrNumber);
+  FNumberAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrNumber);
   FNumberAttri.Foreground := clRed;
   AddAttribute(FNumberAttri);
 
   // spaces
-  FSpaceAttri := TSynHighlighterAttributes.Create(SYNS_AttrSpace);
+  FSpaceAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrSpace);
   AddAttribute(FSpaceAttri);
 
   // symbols
-  FSymbolAttri := TSynHighlighterAttributes.Create(SYNS_AttrSymbol);
+  FSymbolAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrSymbol);
   FSymbolAttri.Foreground := clGreen;
   AddAttribute(FSymbolAttri);
 
   // Value
-  FValueAttri := TSynHighlighterAttributes.Create(SYNS_AttrValue);
+  FValueAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrValue);
   FValueAttri.Foreground := clBlue;
   AddAttribute(FValueAttri);
 
   SetAttributesOnChange(@DefHighlightChange);
-  FDefaultFilter := SYNS_FilterJSON;
   FRange := rsUnknown;
 end;
 
@@ -204,7 +221,7 @@ procedure TSynJSONSyn.CRProc;
 begin
   FTokenID := tkSpace;
   Inc(Run);
-  if FLine[Run] = #10 then Inc(Run);
+  if LinePtr[Run] = #10 then Inc(Run);
 end;
 
 procedure TSynJSONSyn.LFProc;
@@ -223,23 +240,23 @@ procedure TSynJSONSyn.NumberProc;
 
   function ExpectDigit: Boolean;
   begin
-    Result := FLine[Run] in  ['0'..'9'];
-    while FLine[Run] in  ['0'..'9'] do
+    Result := LinePtr[Run] in  ['0'..'9'];
+    while LinePtr[Run] in  ['0'..'9'] do
       Inc(Run);
   end;
 
 begin
   FTokenID := tkNumber;
 
-  if FLine[Run] = '-' then
+  if LinePtr[Run] = '-' then
     Inc(Run);
 
   // ensure that a zero is followed by a dot
-  if FLine[Run] = '0' then
-    if FLine[Run + 1] <> '.' then
+  if LinePtr[Run] = '0' then
+    if LinePtr[Run + 1] <> '.' then
     begin
       FTokenID := tkUnknown;
-      while (FLine[Run] <> #32) and not IsLineEnd(Run) do Inc(Run);
+      while (LinePtr[Run] <> #32) and not IsLineEnd(Run) do Inc(Run);
       Exit;
     end;
 
@@ -247,12 +264,12 @@ begin
   if not ExpectDigit then
   begin
     FTokenID := tkUnknown;
-    while (FLine[Run] <> #32) and not IsLineEnd(Run) do Inc(Run);
+    while (LinePtr[Run] <> #32) and not IsLineEnd(Run) do Inc(Run);
     Exit;
   end;
 
   // check for dot
-  if FLine[Run] = '.' then
+  if LinePtr[Run] = '.' then
   begin
     // advance
     Inc(Run);
@@ -261,25 +278,25 @@ begin
     if not ExpectDigit then
     begin
       FTokenID := tkUnknown;
-      while (FLine[Run] <> #32) and not IsLineEnd(Run) do Inc(Run);
+      while (LinePtr[Run] <> #32) and not IsLineEnd(Run) do Inc(Run);
       Exit;
     end;
   end;
 
   // check for an exponent
-  if FLine[Run] in ['e', 'E'] then
+  if LinePtr[Run] in ['e', 'E'] then
   begin
     Inc(Run);
 
     // allow +/- here
-    if (FLine[Run] in ['+', '-']) then
+    if (LinePtr[Run] in ['+', '-']) then
       Inc(Run);
 
     // at least any digit must appear here
     if not ExpectDigit then
     begin
       FTokenID := tkUnknown;
-      while (FLine[Run] <> #32) and not IsLineEnd(Run) do Inc(Run);
+      while (LinePtr[Run] <> #32) and not IsLineEnd(Run) do Inc(Run);
       Exit;
     end;
   end;
@@ -301,17 +318,17 @@ procedure TSynJSONSyn.ReservedWordProc;
 
   procedure SkipToken;
   begin
-    while (FLine[Run] <> #32) and (FLine[Run] <> ',') and not IsLineEnd(Run) do
+    while (LinePtr[Run] <> #32) and (LinePtr[Run] <> ',') and not IsLineEnd(Run) do
       Inc(Run);
   end;
 
 begin
   FTokenID := tkUnknown;
-  case FLine[Run] of
+  case LinePtr[Run] of
     'n':
-      if (FLine[Run + 1] = 'u') and
-         (FLine[Run + 2] = 'l') and
-         (FLine[Run + 3] = 'l') then
+      if (LinePtr[Run + 1] = 'u') and
+         (LinePtr[Run + 2] = 'l') and
+         (LinePtr[Run + 3] = 'l') then
       begin
         FTokenID := tkReserved;
         Inc(Run, 4);
@@ -319,9 +336,9 @@ begin
       else
         SkipToken;
     't':
-      if (FLine[Run + 1] = 'r') and
-         (FLine[Run + 2] = 'u') and
-         (FLine[Run + 3] = 'e') then
+      if (LinePtr[Run + 1] = 'r') and
+         (LinePtr[Run + 2] = 'u') and
+         (LinePtr[Run + 3] = 'e') then
       begin
         FTokenID := tkReserved;
         Inc(Run, 4);
@@ -329,10 +346,10 @@ begin
       else
         SkipToken;
     'f':
-      if (FLine[Run + 1] = 'a') and
-         (FLine[Run + 2] = 'l') and
-         (FLine[Run + 3] = 's') and
-         (FLine[Run + 4] = 'e') then
+      if (LinePtr[Run + 1] = 'a') and
+         (LinePtr[Run + 2] = 'l') and
+         (LinePtr[Run + 3] = 's') and
+         (LinePtr[Run + 4] = 'e') then
       begin
         FTokenID := tkReserved;
         Inc(Run, 5);
@@ -348,7 +365,7 @@ procedure TSynJSONSyn.SpaceProc;
 begin
   Inc(Run);
   FTokenID := tkSpace;
-  while (FLine[Run] <= #32) and not IsLineEnd(Run) do Inc(Run);
+  while (LinePtr[Run] <= #32) and not IsLineEnd(Run) do Inc(Run);
 end;
 
 procedure TSynJSONSyn.StringProc;
@@ -368,25 +385,25 @@ begin
 
   repeat
     Inc(Run);
-    case FLine[Run] of
+    case LinePtr[Run] of
       '"':
         begin
           Inc(Run);
           Break;
         end;
       '\':
-        case FLine[Run + 1] of
+        case LinePtr[Run + 1] of
           '"', '/', '\', 'b', 'f', 'n', 'r', 't':
             Inc(Run);
           'u':
             begin
               Inc(Run);
-              if not (IsHex(FLine[Run + 1]) and IsHex(FLine[Run + 2]) and
-                IsHex(FLine[Run + 3]) and IsHex(FLine[Run + 4])) then
+              if not (IsHex(LinePtr[Run + 1]) and IsHex(LinePtr[Run + 2]) and
+                IsHex(LinePtr[Run + 3]) and IsHex(LinePtr[Run + 4])) then
               begin
                 // a 4 hex digit is expected
                 FTokenID := tkUnknown;
-                while not (FLine[Run] in [#32, '"']) and not IsLineEnd(Run) do
+                while not (LinePtr[Run] in [#32, '"']) and not IsLineEnd(Run) do
                   Inc(Run);
                 Exit;
               end;
@@ -409,21 +426,18 @@ begin
   FTokenID := tkUnknown;
 end;
 
-procedure TSynJSONSyn.SetLine(const NewValue :string; LineNumber :Integer);
+procedure TSynJSONSyn.InitForScanningLine;
 begin
-  fLineRef := NewValue;
-  fLine := PChar(fLineRef);
-  fLineLen :=  Length(NewValue);
+  inherited;
+  fLineLen := StrLen(LinePtr);
   Run := 0;
-  fLineNumber := LineNumber;
-
   Next;
 end;
 
 procedure TSynJSONSyn.Next;
 begin
   FTokenPos := Run;
-  case FLine[Run] of
+  case LinePtr[Run] of
     #0: NullProc;
     #1..#9, #11, #12, #14..#32: SpaceProc;
     #10: LFProc;
@@ -444,14 +458,28 @@ begin
 
 end;
 
-function TSynJSONSyn.GetDefaultAttribute(Index: Integer): TSynHighlighterAttributes;
+function TSynJSONSyn.GetTokenClass: TLazEditTokenClass;
 begin
-  case Index of
-    SYN_ATTR_KEYWORD: Result := FReservedAttri;
-    SYN_ATTR_IDENTIFIER: Result := FAttributeAttri;
-    SYN_ATTR_WHITESPACE: Result := FSpaceAttri;
-    SYN_ATTR_SYMBOL: Result := FSymbolAttri;
-    SYN_ATTR_STRING: Result := FValueAttri;
+  case fTokenID of
+    tkString: Result := tcString;
+    tkReserved: Result := tcKeyword;
+    tkNumber: Result := tcNumber;
+    tkSpace: Result := tcWhiteSpace;
+    tkSymbol: Result := tcSymbol;
+  else
+    Result := tcUnknown;
+  end;
+end;
+
+function TSynJSONSyn.GetTokenClassAttribute(ATkClass: TLazEditTokenClass;
+  ATkDetails: TLazEditTokenDetails): TLazEditTextAttribute;
+begin
+  case ATkClass of
+    tcKeyword: Result := FReservedAttri;
+    tcIdentifier: Result := FAttributeAttri;
+    tcWhiteSpace: Result := FSpaceAttri;
+    tcSymbol: Result := FSymbolAttri;
+    tcString: Result := FValueAttri;
   else
     Result := nil;
   end;
@@ -472,7 +500,7 @@ begin
   Result := FTokenID;
 end;
 
-function TSynJSONSyn.GetTokenAttribute: TSynHighlighterAttributes;
+function TSynJSONSyn.GetTokenAttribute: TLazEditTextAttribute;
 begin
   case GetTokenID of
     tkString:
@@ -507,7 +535,7 @@ end;
 procedure TSynJSONSyn.GetTokenEx(out TokenStart :PChar; out TokenLength :integer);
 begin
   TokenLength := Run - fTokenPos;
-  TokenStart  := FLine + fTokenPos;
+  TokenStart  := LinePtr + fTokenPos;
 end;
 
 function TSynJSONSyn.GetTokenPos: Integer;
@@ -520,13 +548,13 @@ var
   Len: LongInt;
 begin
   Len := Run - fTokenPos;
-  SetString(Result, (FLine + fTokenPos), Len);
+  SetString(Result, (LinePtr + fTokenPos), Len);
 end;
 
 
-function TSynJSONSyn.IsFilterStored: Boolean;
+function TSynJSONSyn.GetInitialDefaultFileFilterMask: string;
 begin
-  Result := FDefaultFilter <> SYNS_FilterJSON;
+  Result := SYNS_FilterJSON;
 end;
 
 class function TSynJSONSyn.GetLanguageName: string;

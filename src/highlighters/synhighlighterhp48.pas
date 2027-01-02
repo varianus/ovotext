@@ -53,6 +53,8 @@ interface
 
 uses
   SynEditHighlighter,
+  LazEditTextAttributes,
+  LazEditHighlighter,
   SysUtils,
   Classes;
 
@@ -130,13 +132,13 @@ type
     Run: LongInt;
     fTokenPos: Integer;
     fEol: Boolean;
-    Attribs: array[TtkTokenKind] of TSynHighlighterAttributes;
+    Attribs: array[TtkTokenKind] of TLazEditHighlighterAttributes;
     FRplKeyWords: TSpeedStringList;
     FAsmKeyWords: TSpeedStringList;
     FSAsmNoField: TSpeedStringList;
     FBaseRange: TRangeState;
-    function GetAttrib(Index: integer): TSynHighlighterAttributes;
-    procedure SetAttrib(Index: integer; Value: TSynHighlighterAttributes);
+    function GetAttrib(Index: integer): TLazEditHighlighterAttributes;
+    procedure SetAttrib(Index: integer; Value: TLazEditHighlighterAttributes);
 
     function NullProc: TtkTokenKind;
     function SpaceProc: TtkTokenKind;
@@ -157,25 +159,24 @@ type
     function StarProc: TtkTokenKind;
   protected
     function GetAttribCount: integer; override;
-    function GetAttribute(idx: integer): TSynHighlighterAttributes; override;
-    function IsFilterStored: Boolean; override;
+    function GetAttribute(idx: integer): TLazEditTextAttribute; override;
+    function GetInitialDefaultFileFilterMask: string; override;
   public
     class function GetLanguageName: string; override;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
-    function GetDefaultAttribute(Index: integer): TSynHighlighterAttributes;
-      override;
+    function GetTokenClassAttribute(ATkClass: TLazEditTokenClass;
+      ATkDetails: TLazEditTokenDetails = []): TLazEditTextAttribute; override;
+    function GetTokenClass: TLazEditTokenClass; override;
     function GetEol: Boolean; override;
-    procedure SetLine(const NewValue: string; LineNumber: Integer); override;
+    procedure InitForScanningLine; override;
     function GetToken: string; override;
-    {$IFDEF SYN_LAZARUS}
     procedure GetTokenEx(out TokenStart: PChar; out TokenLength: integer); override;
-    {$ENDIF}
     function GetTokenPos: Integer; override;
     procedure Next; override;
 
-    function GetTokenAttribute: TSynHighlighterAttributes; override;
+    function GetTokenAttribute: TLazEditTextAttribute; override;
     function GetTokenKind: integer; override;
 
     function GetRange: Pointer; override;
@@ -186,23 +187,23 @@ type
     property SAsmFoField: TSpeedStringList read FSAsmNoField;
     property RplKeyWords: TSpeedStringList read FRplKeyWords;
   published
-    property AsmKey: TSynHighlighterAttributes index Ord(tkAsmKey)
+    property AsmKey: TLazEditHighlighterAttributes index Ord(tkAsmKey)
       read GetAttrib write SetAttrib;
-    property AsmTxt: TSynHighlighterAttributes index Ord(tkAsm)
+    property AsmTxt: TLazEditHighlighterAttributes index Ord(tkAsm)
       read GetAttrib write SetAttrib;
-    property AsmComment: TSynHighlighterAttributes index Ord(tkAsmComment)
+    property AsmComment: TLazEditHighlighterAttributes index Ord(tkAsmComment)
       read GetAttrib write SetAttrib;
-    property sAsmKey: TSynHighlighterAttributes index Ord(tksAsmKey)
+    property sAsmKey: TLazEditHighlighterAttributes index Ord(tksAsmKey)
       read GetAttrib write SetAttrib;
-    property sAsmTxt: TSynHighlighterAttributes index Ord(tksAsm)
+    property sAsmTxt: TLazEditHighlighterAttributes index Ord(tksAsm)
       read GetAttrib write SetAttrib;
-    property sAsmComment: TSynHighlighterAttributes index Ord(tksAsmComment)
+    property sAsmComment: TLazEditHighlighterAttributes index Ord(tksAsmComment)
       read GetAttrib write SetAttrib;
-    property RplKey: TSynHighlighterAttributes index Ord(tkRplKey)
+    property RplKey: TLazEditHighlighterAttributes index Ord(tkRplKey)
       read GetAttrib write SetAttrib;
-    property RplTxt: TSynHighlighterAttributes index Ord(tkRpl)
+    property RplTxt: TLazEditHighlighterAttributes index Ord(tkRpl)
       read GetAttrib write SetAttrib;
-    property RplComment: TSynHighlighterAttributes index Ord(tkRplComment)
+    property RplComment: TLazEditHighlighterAttributes index Ord(tkRplComment)
       read GetAttrib write SetAttrib;
     property BaseRange: TRangeState read FBaseRange write FBaseRange;
   end;
@@ -503,7 +504,7 @@ var
   j, k: integer;
 begin
   for i := low(TtkTokenKind) to High(TtkTokenKind) do
-    Attribs[i] := TSynHighlighterAttributes.Create(tkTokenName[i]);
+    Attribs[i] := TLazEditHighlighterAttributes.Create(tkTokenName[i]);
   inherited Create(AOwner);
   SetHighlightChange;
   FAsmKeyWords := TSpeedStringList.Create;
@@ -519,7 +520,6 @@ begin
   FSAsmNoField.Text := SAsmNoField;
   BaseRange := rsRpl;
   fRange := rsRpl;
-  fDefaultFilter := SYNS_FilterHP48;
 end; { Create }
 
 destructor TSynHP48Syn.Destroy;
@@ -534,13 +534,14 @@ begin
   inherited Destroy;
 end; { Destroy }
 
-procedure TSynHP48Syn.SetLine(const NewValue: string; LineNumber: Integer);
+procedure TSynHP48Syn.InitForScanningLine;
 begin
-  fLine := PChar(NewValue);
+  inherited;
+  SetString(fLine, LinePtr, StrLen(LinePtr));
   Run := 1;
   fEol := False;
   Next;
-end; { SetLine }
+end; { InitForScanningLine }
 
 function TSynHP48Syn.AsmComProc(c: char): TtkTokenKind;
 begin
@@ -787,13 +788,11 @@ begin
   SetString(Result, a, Len);
 end;
 
-{$IFDEF SYN_LAZARUS}
 procedure TSynHP48Syn.GetTokenEx(out TokenStart :PChar; out TokenLength :integer);
 begin
   TokenLength := Run - fTokenPos;
   TokenStart  := @FLine[fTokenPos];
 end;
-{$ENDIF}
 
 function TSynHP48Syn.GetTokenPos: Integer;
 begin
@@ -815,12 +814,12 @@ begin
   fRange := BaseRange;
 end;
 
-function TSynHP48Syn.GetAttrib(Index: integer): TSynHighlighterAttributes;
+function TSynHP48Syn.GetAttrib(Index: integer): TLazEditHighlighterAttributes;
 begin
   Result := Attribs[TtkTokenKind(Index)];
 end;
 
-procedure TSynHP48Syn.SetAttrib(Index: integer; Value: TSynHighlighterAttributes);
+procedure TSynHP48Syn.SetAttrib(Index: integer; Value: TLazEditHighlighterAttributes);
 begin
   Attribs[TtkTokenKind(Index)].Assign(Value);
 end;
@@ -853,7 +852,7 @@ begin
   Result := Ord(High(Attribs)) - Ord(Low(Attribs)) + 1;
 end;
 
-function TSynHP48Syn.GetAttribute(idx: integer): TSynHighlighterAttributes;
+function TSynHP48Syn.GetAttribute(idx: integer): TLazEditTextAttribute;
 begin // sorted by name
   if (idx <= Ord(High(TtkTokenKind))) then
     Result := Attribs[TtkTokenKind(idx)]
@@ -861,9 +860,9 @@ begin // sorted by name
     Result := nil;
 end;
 
-function TSynHP48Syn.IsFilterStored: Boolean;
+function TSynHP48Syn.GetInitialDefaultFileFilterMask: string;
 begin
-  Result := fDefaultFilter <> SYNS_FilterHP48;
+  Result := SYNS_FilterHP48;
 end;
 
 class function TSynHP48Syn.GetLanguageName: string;
@@ -957,7 +956,7 @@ begin
   frange := rssasm1;
 end;
 
-function TSynHP48Syn.GetTokenAttribute: TSynHighlighterAttributes;
+function TSynHP48Syn.GetTokenAttribute: TLazEditTextAttribute;
 begin
   Result := GetAttrib(Ord(fTockenKind));
 end;
@@ -967,12 +966,36 @@ begin
   Result := Ord(fTockenKind);
 end;
 
-function TSynHP48Syn.GetDefaultAttribute(Index: integer): TSynHighlighterAttributes;
+function TSynHP48Syn.GetTokenClass: TLazEditTokenClass;
 begin
-  Result := nil;
+  case fTockenKind of
+    tkAsmKey,
+    tksAsmKey,
+    tkRplKey: Result := tcKeyword;
+    tkAsmComment,
+    tksAsmComment,
+    tkRplComment: Result := tcComment;
+    tkAsm,
+    tksAsm,
+    tkRpl: Result := tcIdentifier;
+  else
+    Result := tcUnknown;
+  end;
+end;
+
+function TSynHP48Syn.GetTokenClassAttribute(ATkClass: TLazEditTokenClass;
+  ATkDetails: TLazEditTokenDetails): TLazEditTextAttribute;
+begin
+  case ATkClass of
+    tcKeyword: Result := Attribs[tkAsmKey];
+    tcComment: Result := Attribs[tkAsmComment];
+    tcIdentifier: Result := Attribs[tkAsm];
+  else
+    Result := nil;
+  end;
 end;
 
 initialization
   RegisterPlaceableHighlighter(TSynHP48Syn);
 
-end.
+end.

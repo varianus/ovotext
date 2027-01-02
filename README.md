@@ -1,5 +1,5 @@
 ## ovotext
-**Current state: alpha**
+**Current state: beta**
 
 ovotext is a simple text editor written in Lazarus/FreePascal.
 
@@ -16,7 +16,7 @@ Some features:
 * Print with syntax highligthing
 
 ### Development
-This application is built using Lazarus (version 2.1) and FreePascal compiler (version 3.2.0).
+This application is built using Lazarus (version 5.0) and FreePascal compiler (version 3.2.4).
 For syntax highlighting it uses:
 
 * Synedit components, included in Lazarus,

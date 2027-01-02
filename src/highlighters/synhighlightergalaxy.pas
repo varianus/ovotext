@@ -55,6 +55,8 @@ interface
 uses
   Graphics,
   SynEditHighlighter,
+  LazEditTextAttributes,
+  LazEditHighlighter,
   SysUtils, Classes;
 
 type
@@ -67,21 +69,28 @@ type
 
 type
   TSynGalaxySyn = class(TSynCustomHighlighter)
+  private type
+    TSynGalaxyAttribute = (
+      attribComment,
+      attribIdentifier,
+      attribKey,
+      attribSpace,
+      attribMessage
+    );
   private
     fRange: TRangeState;
-    fLine: PChar;
     fProcTable: array[#0..#255] of TProcTableProc;
     Run: LongInt;
     fTokenPos: Integer;
     FTokenID: TtkTokenKind;
-    fLineNumber : Integer;
-    fMessageAttri: TSynHighlighterAttributes;
-    fSymbolAttri: TSynHighlighterAttributes;
-    fKeyAttri: TSynHighlighterAttributes;
-    fCommentAttri: TSynHighlighterAttributes;
-    fSpaceAttri: TSynHighlighterAttributes;
-    fIdentifierAttri: TSynHighlighterAttributes;
+    fMessageAttri: TLazEditHighlighterAttributes;
+    fSymbolAttri: TLazEditHighlighterAttributes;
+    fKeyAttri: TLazEditHighlighterAttributes;
+    fCommentAttri: TLazEditHighlighterAttributes;
+    fSpaceAttri: TLazEditHighlighterAttributes;
+    fIdentifierAttri: TLazEditHighlighterAttributes;
     fKeyWords: TStrings;
+    procedure SetAttribute(AnIndex: TSynGalaxyAttribute; AValue: TLazEditHighlighterAttributes);
     procedure PointCommaProc;
     procedure CRProc;
     procedure IdentProc;
@@ -94,23 +103,22 @@ type
     procedure MessageStyleProc;
     procedure SetKeyWords(const Value: TStrings);
   protected
-    function IsFilterStored: Boolean; override;
+    function GetInitialDefaultFileFilterMask: string; override;
   public
     class function GetLanguageName: string; override;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
-    function GetDefaultAttribute(Index: integer): TSynHighlighterAttributes;
-      override;
+    function GetTokenClassAttribute(ATkClass: TLazEditTokenClass;
+      ATkDetails: TLazEditTokenDetails = []): TLazEditTextAttribute; override;
+    function GetTokenClass: TLazEditTokenClass; override;
     function GetEol: Boolean; override;
     function GetRange: Pointer; override;
     function GetTokenID: TtkTokenKind;
-    procedure SetLine(const NewValue: String; LineNumber:Integer); override;
+    procedure InitForScanningLine; override;
     function GetToken: String; override;
-    {$IFDEF SYN_LAZARUS}
     procedure GetTokenEx(out TokenStart: PChar; out TokenLength: integer); override;
-    {$ENDIF}
-    function GetTokenAttribute: TSynHighlighterAttributes; override;
+    function GetTokenAttribute: TLazEditTextAttribute; override;
     function GetTokenKind: integer; override;
     function GetTokenPos: Integer; override;
     function IsKeyword(const AKeyword: string): boolean; override;
@@ -118,16 +126,12 @@ type
     procedure SetRange(Value: Pointer); override;
     procedure ResetRange; override;
   published
-    property CommentAttri: TSynHighlighterAttributes read fCommentAttri
-      write fCommentAttri;
-    property IdentifierAttri: TSynHighlighterAttributes read fIdentifierAttri
-      write fIdentifierAttri;
-    property KeyAttri: TSynHighlighterAttributes read fKeyAttri write fKeyAttri;
+    property CommentAttri: TLazEditHighlighterAttributes index attribComment read fCommentAttri write SetAttribute;
+    property IdentifierAttri: TLazEditHighlighterAttributes index attribIdentifier read fIdentifierAttri write SetAttribute;
+    property KeyAttri: TLazEditHighlighterAttributes index attribKey read fKeyAttri write SetAttribute;
     property KeyWords: TStrings read fKeyWords write SetKeyWords;
-    property SpaceAttri: TSynHighlighterAttributes read fSpaceAttri
-      write fSpaceAttri;
-    property MessageAttri: TSynHighlighterAttributes read fMessageAttri
-      write fMessageAttri;
+    property SpaceAttri: TLazEditHighlighterAttributes index attribSpace read fSpaceAttri write SetAttribute;
+    property MessageAttri: TLazEditHighlighterAttributes index attribMessage read fMessageAttri write SetAttribute;
   end;
 
 implementation
@@ -197,6 +201,18 @@ begin
     end;
 end;
 
+procedure TSynGalaxySyn.SetAttribute(AnIndex: TSynGalaxyAttribute;
+  AValue: TLazEditHighlighterAttributes);
+begin
+  case AnIndex of
+    attribComment: fCommentAttri.Assign(AValue);
+    attribIdentifier: fIdentifierAttri.Assign(AValue);
+    attribKey: fKeyAttri.Assign(AValue);
+    attribSpace: fSpaceAttri.Assign(AValue);
+    attribMessage: fMessageAttri.Assign(AValue);
+  end;
+end;
+
 constructor TSynGalaxySyn.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
@@ -209,25 +225,24 @@ begin
     'H,I,J,L,M,MACHINEREPORT,MAT,N,NAMECASE,NO,O,OPTIONS,P,PLANETFORECAST,' +
     'PRODTABLE,PRODUCE,Q,R,ROUTESFORECAST,S,SEND,SHIELDS,SHIPTYPEFORECAST,' +
     'SORTGROUPS,T,TWOCOL,U,UNDERSCORES,V,W,WAR,WEAPONS,X,Y,Z';
-  fCommentAttri := TSynHighlighterAttributes.Create(SYNS_AttrComment);
+  fCommentAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrComment);
   fCommentAttri.Style := [fsItalic];
   AddAttribute(fCommentAttri);
-  fIdentifierAttri := TSynHighlighterAttributes.Create(SYNS_AttrIdentifier);
+  fIdentifierAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrIdentifier);
   AddAttribute(fIdentifierAttri);
-  fKeyAttri := TSynHighlighterAttributes.Create(SYNS_AttrReservedWord);
+  fKeyAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrReservedWord);
   fKeyAttri.Style := [fsBold];
   AddAttribute(fKeyAttri);
-  fSpaceAttri := TSynHighlighterAttributes.Create(SYNS_AttrSpace);
+  fSpaceAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrSpace);
   AddAttribute(fSpaceAttri);
-  fMessageAttri := TSynHighlighterAttributes.Create(SYNS_AttrMessage);
+  fMessageAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrMessage);
   AddAttribute(fMessageAttri);
-  fSymbolAttri := TSynHighlighterAttributes.Create(SYNS_AttrSymbol);
+  fSymbolAttri := TLazEditHighlighterAttributes.Create(@SYNS_AttrSymbol);
   AddAttribute(fSymbolAttri);
   SetAttributesOnChange(@DefHighlightChange);
 
   MakeMethodTables;
   fRange := rsUnknown;
-  fDefaultFilter := SYNS_FilterGalaxy;
 end; { Create }
 
 destructor TSynGalaxySyn.Destroy;
@@ -236,18 +251,17 @@ begin
   inherited Destroy;
 end; { Destroy }
 
-procedure TSynGalaxySyn.SetLine(const NewValue: String; LineNumber:Integer);
+procedure TSynGalaxySyn.InitForScanningLine;
 begin
-  fLine := PChar(NewValue);
+  inherited;
   Run := 0;
-  fLineNumber := LineNumber;
   Next;
-end; { SetLine }
+end;
 
 procedure TSynGalaxySyn.MessageStyleProc;
 begin
   fTokenID := tkMessage;
-  case FLine[Run] of
+  case LinePtr[Run] of
     #0:
       begin
         NullProc;
@@ -266,11 +280,11 @@ begin
       end;
   end;
 
-  if (Run = 0) and (FLine[Run] = '@') then begin
+  if (Run = 0) and (LinePtr[Run] = '@') then begin
     fRange := rsUnKnown;
     inc(Run);
   end else
-    while FLine[Run] <> #0 do
+    while LinePtr[Run] <> #0 do
       inc(Run);
 end;
 
@@ -280,20 +294,20 @@ begin
   fRange := rsUnknown;
   repeat
     inc(Run);
-  until fLine[Run] = #0;
+  until LinePtr[Run] = #0;
 end;
 
 procedure TSynGalaxySyn.CRProc;
 begin
   fTokenID := tkSpace;
   Inc(Run);
-  if fLine[Run] = #10 then
+  if LinePtr[Run] = #10 then
     Inc(Run);
 end;
 
 procedure TSynGalaxySyn.IdentProc;
 begin
-  while Identifiers[fLine[Run]] do
+  while Identifiers[LinePtr[Run]] do
     Inc(Run);
   if IsKeyWord(GetToken) then
     fTokenId := tkKey
@@ -316,7 +330,7 @@ procedure TSynGalaxySyn.SpaceProc;
 begin
   inc(Run);
   fTokenID := tkSpace;
-  while FLine[Run] in [#1..#9, #11, #12, #14..#32] do inc(Run);
+  while LinePtr[Run] in [#1..#9, #11, #12, #14..#32] do inc(Run);
 end;
 
 procedure TSynGalaxySyn.StringProc;
@@ -341,17 +355,30 @@ begin
   if fRange = rsMessageStyle then
     MessageStyleProc
   else
-    fProcTable[fLine[Run]];
+    fProcTable[LinePtr[Run]];
 end;
 
-function TSynGalaxySyn.GetDefaultAttribute(Index: integer): TSynHighlighterAttributes;
+function TSynGalaxySyn.GetTokenClass: TLazEditTokenClass;
 begin
-  case Index of
-    SYN_ATTR_COMMENT: Result := fCommentAttri;
-    SYN_ATTR_IDENTIFIER: Result := fIdentifierAttri;
-    SYN_ATTR_KEYWORD: Result := fKeyAttri;
-    SYN_ATTR_WHITESPACE: Result := fSpaceAttri;
-    SYN_ATTR_SYMBOL: Result := fSymbolAttri;
+  case fTokenID of
+    tkComment: Result := tcComment;
+    tkIdentifier: Result := tcIdentifier;
+    tkKey: Result := tcKeyword;
+    tkSpace: Result := tcWhiteSpace;
+  else
+    Result := tcUnknown;
+  end;
+end;
+
+function TSynGalaxySyn.GetTokenClassAttribute(ATkClass: TLazEditTokenClass;
+  ATkDetails: TLazEditTokenDetails): TLazEditTextAttribute;
+begin
+  case ATkClass of
+    tcComment: Result := fCommentAttri;
+    tcIdentifier: Result := fIdentifierAttri;
+    tcKeyword: Result := fKeyAttri;
+    tcWhiteSpace: Result := fSpaceAttri;
+    tcSymbol: Result := fSymbolAttri;
   else
     Result := nil;
   end;
@@ -372,23 +399,21 @@ var
   Len: LongInt;
 begin
   Len := Run - fTokenPos;
-  SetString(Result, (FLine + fTokenPos), Len);
+  SetString(Result, (LinePtr + fTokenPos), Len);
 end;
 
-{$IFDEF SYN_LAZARUS}
 procedure TSynGalaxySyn.GetTokenEx(out TokenStart :PChar; out TokenLength :integer);
 begin
   TokenLength:=Run-fTokenPos;
-  TokenStart:=FLine + fTokenPos;
+  TokenStart:=LinePtr + fTokenPos;
 end;
-{$ENDIF}
 
 function TSynGalaxySyn.GetTokenID: TtkTokenKind;
 begin
   Result := fTokenId;
 end;
 
-function TSynGalaxySyn.GetTokenAttribute: TSynHighlighterAttributes;
+function TSynGalaxySyn.GetTokenAttribute: TLazEditTextAttribute;
 begin
   case fTokenID of
     tkComment: Result := fCommentAttri;
@@ -437,9 +462,9 @@ begin
   DefHighLightChange(nil);
 end;
 
-function TSynGalaxySyn.IsFilterStored: Boolean;
+function TSynGalaxySyn.GetInitialDefaultFileFilterMask: string;
 begin
-  Result := fDefaultFilter <> SYNS_FilterGalaxy;
+  Result := SYNS_FilterGalaxy;
 end;
 
 class function TSynGalaxySyn.GetLanguageName: string;
