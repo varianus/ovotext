@@ -24,6 +24,9 @@ interface
 uses
   Classes, SysUtils, Windows, jwawinbase;
 
+const
+  READDIRECTORYCHANGESW_BUFFERSIZE = 4096;
+
 type
 
   { TPlatformPath }
@@ -34,24 +37,36 @@ type
     fOverlapped: TOverlapped;
     Buffer: pbyte;
     Handle: THandle;
+    PendingIO: boolean;
     constructor Create;
     destructor Destroy; override;
   end;
 
 implementation
 
-const
-  READDIRECTORYCHANGESW_BUFFERSIZE = 4096;  { TPlatformPath }
+{ TPlatformPath }
 
 constructor TPlatformPath.Create;
 begin
   RefCount := 0;
   Handle := feInvalidHandle;
+  PendingIO := False;
+  fOverlapped := Default(TOverlapped);
   Buffer := GetMem(READDIRECTORYCHANGESW_BUFFERSIZE);
 end;
 
 destructor TPlatformPath.Destroy;
 begin
+  if Handle <> feInvalidHandle then
+  begin
+    CloseHandle(Handle);
+    Handle := feInvalidHandle;
+  end;
+  if fOverlapped.hEvent <> 0 then
+  begin
+    CloseHandle(fOverlapped.hEvent);
+    fOverlapped.hEvent := 0;
+  end;
   Freemem(Buffer);
   inherited Destroy;
 end;

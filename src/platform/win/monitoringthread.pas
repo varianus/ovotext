@@ -32,7 +32,9 @@ type
   TPlatformMonitoring = class(TWatcherThread)
   private
     FCompletionPort: HANDLE;
-    procedure ReadChanges(const DirectoryHandle: THandle; var Overlapped: TOverlapped; Buffer: pbyte);
+    FRetiredPaths: TList;
+    function ReadChanges(const DirectoryHandle: THandle; var Overlapped: TOverlapped; Buffer: pbyte): boolean;
+    function TryFreeRetiredPath(aObj: Pointer; aOverlapped: POverlapped): boolean;
   protected
     function Init: boolean; override;
     procedure Cleanup; override;
@@ -40,6 +42,7 @@ type
     procedure DoMonitor; override;
     procedure StartMonitoringPath(aPath: string; Data: TPlatformPath); override;
     procedure StopMonitoringPath(aPath: string; Data: TPlatformPath); override;
+    procedure FreePath(Data: TPlatformPath); override;
 
   end;
 
@@ -51,21 +54,61 @@ implementation
 function TPlatformMonitoring.Init: boolean;
 begin
   FCompletionPort := CreateIoCompletionPort(INVALID_HANDLE_VALUE, 0, 0, 0);
+  Result := FCompletionPort <> 0;
+  if Result then
+    FRetiredPaths := TList.Create;
 end;
 
 procedure TPlatformMonitoring.Cleanup;
+var
+  i: integer;
 begin
-  CloseHandle(FCompletionPort);
-  FCompletionPort := 0;
+  if Assigned(FRetiredPaths) then
+  begin
+    for i := 0 to FRetiredPaths.Count - 1 do
+      TPlatformPath(FRetiredPaths[i]).Free;
+    FreeAndNil(FRetiredPaths);
+  end;
+  if FCompletionPort <> 0 then
+  begin
+    CloseHandle(FCompletionPort);
+    FCompletionPort := 0;
+  end;
 end;
 
-procedure TerminateProc(dwParam: ULONG_PTR); stdcall;
+function TPlatformMonitoring.TryFreeRetiredPath(aObj: Pointer; aOverlapped: POverlapped): boolean;
+var
+  Idx: integer;
+  P: TPlatformPath;
 begin
+  Result := False;
+  if not Assigned(FRetiredPaths) then
+    Exit;
+  Idx := FRetiredPaths.IndexOf(aObj);
+  if Idx >= 0 then
+  begin
+    P := TPlatformPath(FRetiredPaths[Idx]);
+    if (aOverlapped = nil) or (aOverlapped = @P.fOverlapped) then
+    begin
+      FRetiredPaths.Delete(Idx);
+      P.Free;
+    end;
+    Result := True;
+  end;
+end;
+
+procedure TPlatformMonitoring.FreePath(Data: TPlatformPath);
+begin
+  if Data.PendingIO and Assigned(FRetiredPaths) then
+    FRetiredPaths.Add(Pointer(Data))
+  else
+    Data.Free;
 end;
 
 procedure TPlatformMonitoring.TriggerTerminateEvent;
 begin
-  PostQueuedCompletionStatus(fCompletionPort, 0, 0, Nil);
+  if FCompletionPort <> 0 then
+    PostQueuedCompletionStatus(FCompletionPort, 0, 0, nil);
 end;
 
 procedure TPlatformMonitoring.DoMonitor;
@@ -73,67 +116,115 @@ var
   BytesTransferred: DWORD;
   CompletionKey: nativeuint;
   aOverlapped: POverlapped;
-  Buffer: pbyte;
   NotifyInfo: PFILE_NOTIFY_INFORMATION;
-  Offset: DWORD;
+  Offset, NameLen: DWORD;
   aPath: TPlatformPath;
-  pData: TFileWatch;
-  FileName: string;
+  WideFileName: UnicodeString;
+  FileNameUTF8, OrigFileName: string;
+  WData: Pointer;
+  Ev: REventData;
+  Events: TEventDataArray;
+  EvCount: integer;
+  Ok: boolean;
 begin
   while not Terminated do
-    if GetQueuedCompletionStatus(FCompletionPort, BytesTransferred, CompletionKey, aOverlapped, INFINITE) then
+  begin
+    Events := nil;
+    EvCount := 0;
+    Ok := GetQueuedCompletionStatus(FCompletionPort, BytesTransferred, CompletionKey, aOverlapped, INFINITE);
+
+    if not Ok then
     begin
-      // Retrieve the buffer from the OVERLAPPED structure
-      IF BytesTransferred = 0 THEN
+      if aOverlapped = nil then
+      begin
+        OutputDebugString('GetQueuedCompletionStatus failed');
+        Break;
+      end;
+      // Single directory operation was canceled/aborted; retire it and continue monitoring others.
+      lock.Acquire;
+      try
+        TryFreeRetiredPath(Pointer(CompletionKey), aOverlapped);
+      finally
+        lock.Release;
+      end;
+      Continue;
+    end;
+
+    // Terminate sentinel
+    if (CompletionKey = 0) and (aOverlapped = nil) then
+      Break;
+
+    lock.Acquire;
+    try
+      if TryFreeRetiredPath(Pointer(CompletionKey), aOverlapped) then
         Continue;
+      if not IsActivePath(Pointer(CompletionKey)) then
+        Continue;
+
       aPath := TPlatformPath(CompletionKey);
-      Buffer := pbyte(APath.Buffer);
-      NotifyInfo := PFILE_NOTIFY_INFORMATION(Buffer);
+      aPath.PendingIO := False;
 
-      // Process notifications
-      repeat
-        // Extract the file name
-        with FCurrentEventData do
+      if BytesTransferred > 0 then
+      begin
+        Offset := 0;
+        while Offset < BytesTransferred do
         begin
-          SetString(FileName, NotifyInfo^.FileName, NotifyInfo^.FileNameLength div SizeOf(widechar));
+          if Offset + SizeOf(DWORD) * 3 > BytesTransferred then
+            Break;
+          NotifyInfo := PFILE_NOTIFY_INFORMATION(aPath.Buffer + Offset);
+          NameLen := NotifyInfo^.FileNameLength;
+          if Offset + SizeOf(DWORD) * 3 + NameLen > BytesTransferred then
+            Break;
 
-          pData := FMasterList.GetWatch(IncludeTrailingPathDelimiter(aPath.path) + Filename);
-          if Assigned(pData) then
+          SetString(WideFileName, NotifyInfo^.FileName, NameLen div SizeOf(WideChar));
+          FileNameUTF8 := UTF8Encode(WideFileName);
+
+          if FMasterList.TryGetWatchInfo(IncludeTrailingPathDelimiter(aPath.Path) + FileNameUTF8, OrigFileName, WData) then
           begin
-            Data := pData.Data;
+            Ev := Default(REventData);
+            Ev.Filename := OrigFileName;
+            Ev.Data := WData;
             case NotifyInfo^.Action of
-              FILE_ACTION_MODIFIED: Event := fwscModified;
-              FILE_ACTION_REMOVED: Event := fwscDeleted;
-              FILE_ACTION_RENAMED_OLD_NAME: Event := fwscRenamed;
+              FILE_ACTION_MODIFIED,
+              FILE_ACTION_ADDED,
+              FILE_ACTION_RENAMED_NEW_NAME:
+                Ev.Event := fwscModified;
+              FILE_ACTION_REMOVED:
+                Ev.Event := fwscDeleted;
+              FILE_ACTION_RENAMED_OLD_NAME:
+                Ev.Event := fwscRenamed;
               else
-                Event := fwscNone
+                Ev.Event := fwscNone;
             end;
-            SyncDoWatcherEvent;
+            if Ev.Event <> fwscNone then
+            begin
+              SetLength(Events, EvCount + 1);
+              Events[EvCount] := Ev;
+              Inc(EvCount);
+            end;
           end;
 
-          // Move to the next notification
-          Offset := NotifyInfo^.NextEntryOffset;
-          if Offset = 0 then
+          if NotifyInfo^.NextEntryOffset = 0 then
             Break;
-          NotifyInfo := PFILE_NOTIFY_INFORMATION(pbyte(NotifyInfo) + Offset);
-
+          Inc(Offset, NotifyInfo^.NextEntryOffset);
         end;
+      end;
 
-      until False;
-
-      // Reissue ReadDirectoryChangesW
-      ReadChanges(aPath.Handle, aPath.fOverlapped, aPath.Buffer);
-    end
-    else
-    begin
-      OutputDebugString('GetQueuedCompletionStatus failed');
-      Terminate;
+      // Reissue ReadDirectoryChangesW if still active (also handles BytesTransferred = 0 overflow).
+      if (not Terminated) and (aPath.Handle <> feInvalidHandle) then
+        aPath.PendingIO := ReadChanges(aPath.Handle, aPath.fOverlapped, aPath.Buffer);
+    finally
+      lock.Release;
     end;
+
+    if EvCount > 0 then
+      SyncEvents(Events);
+  end;
 end;
 
 procedure TPlatformMonitoring.StartMonitoringPath(aPath: string; Data: TPlatformPath);
 begin
-
+  Data.PendingIO := False;
   Data.Handle := CreateFileW(pwidechar(UTF8Decode('\\?\' + Data.Path)),
     FILE_LIST_DIRECTORY,
     FILE_SHARE_READ or FILE_SHARE_WRITE or FILE_SHARE_DELETE,
@@ -143,30 +234,38 @@ begin
     0);
 
   if Data.Handle = INVALID_HANDLE_VALUE then
-    Data.Handle := feInvalidHandle
-  else
   begin
-    if CreateIoCompletionPort(Data.Handle, FCompletionPort, nativeuint(Data), 0) = 0 then
-    begin
-      CloseHandle(Data.Handle);
-      raise Exception.CreateFmt('Failed to associate directory with IOCP: %s', [Data.Path]);
-    end;
-    ZeroMemory(@(Data.fOverlapped), SizeOf(TOverlapped));
-    ReadChanges(Data.Handle, Data.fOverlapped, Data.Buffer);
+    Data.Handle := feInvalidHandle;
+    Exit;
   end;
 
+  if CreateIoCompletionPort(Data.Handle, FCompletionPort, nativeuint(Data), 0) = 0 then
+  begin
+    CloseHandle(Data.Handle);
+    Data.Handle := feInvalidHandle;
+    Exit;
+  end;
+
+  if not ReadChanges(Data.Handle, Data.fOverlapped, Data.Buffer) then
+  begin
+    CloseHandle(Data.Handle);
+    Data.Handle := feInvalidHandle;
+    Data.PendingIO := False;
+  end
+  else
+    Data.PendingIO := True;
 end;
 
-procedure TPlatformMonitoring.ReadChanges(const DirectoryHandle: THandle; var Overlapped: TOverlapped; Buffer: pbyte);
+function TPlatformMonitoring.ReadChanges(const DirectoryHandle: THandle; var Overlapped: TOverlapped; Buffer: pbyte): boolean;
 begin
+  // hEvent is not used with IOCP and must remain 0 to avoid leaking kernel handles.
   ZeroMemory(@Overlapped, SizeOf(TOverlapped));
-  Overlapped.hEvent := CreateEvent(nil, True, False, nil);
 
-  if not ReadDirectoryChangesW(
+  Result := ReadDirectoryChangesW(
     DirectoryHandle,
     Buffer,
-    4096,
-    True, // Include subdirectories
+    READDIRECTORYCHANGESW_BUFFERSIZE,
+    False,
     FILE_NOTIFY_CHANGE_FILE_NAME or
     FILE_NOTIFY_CHANGE_DIR_NAME or
     FILE_NOTIFY_CHANGE_ATTRIBUTES or
@@ -175,23 +274,27 @@ begin
     nil,
     @Overlapped,
     nil
-    ) then
-    raise Exception.Create('Failed to issue ReadDirectoryChangesW '+ SysErrorMessage(GetLastError));
+    );
+
+  if not Result then
+    OutputDebugString(PChar('ReadDirectoryChangesW failed: ' + SysErrorMessage(GetLastError)));
 end;
 
 procedure TPlatformMonitoring.StopMonitoringPath(aPath: string; Data: TPlatformPath);
 var
-  tmpHandle: THANDLE;
+  tmpHandle: THandle;
 begin
   if Data.Handle <> feInvalidHandle then
   begin
     tmpHandle := Data.Handle;
     Data.Handle := feInvalidHandle;
     CloseHandle(tmpHandle);
-    CloseHandle(Data.fOverlapped.hEvent);
   end;
-
+  if Data.fOverlapped.hEvent <> 0 then
+  begin
+    CloseHandle(Data.fOverlapped.hEvent);
+    Data.fOverlapped.hEvent := 0;
+  end;
 end;
-
 
 end.

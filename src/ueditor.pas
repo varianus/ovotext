@@ -156,7 +156,7 @@ type
     procedure PopPos;
     function Save: boolean;
     function SaveAs(AFileName: TFileName): boolean;
-    procedure StartMonitoring;
+    function StartMonitoring: boolean;
     procedure StopMonitoring;
     property KeyStrokes;
   end;
@@ -183,6 +183,7 @@ type
     FonStatusChange: TStatusChangeEvent;
     fUntitledCounter: integer;
     FWatcher: TFileWatcher;
+    FInFileChange: boolean;
     function GetCurrentEditor: TEditor;
     procedure LoadProject(FileName: TFileName);
     procedure PlaceBookmark(Sender: TObject; var Mark: TSynEditMark);
@@ -290,63 +291,90 @@ end;
 procedure TEditor.PartialReload;
 var
   fStream: TFileStream;
-  wSize, i, j: int64;
-  buffer: array[0..1023] of ansichar;
-  LineEndingCount: integer;
-  BytesRead: longint;
-  LineBuffer: string;
-begin
-  fStream := TFileStream.Create(FFileName, fmOpenRead, fmShareDenyNone);
-  try
-    wSize := fStream.Size;
+  wSize, BytesToRead: int64;
+  RawBuf: rawbytestring;
+  Utf8Buf, LineBuffer: string;
+  b: boolean;
+  i, j, Len: integer;
 
-    if wSize < FilePos then
-      FilePos := 0;
-
-    fStream.Seek(FilePos, fsFromBeginning);
-    BeginUpdate(False);
-    while fStream.Position < wSize do
-    begin
-      BytesRead := fStream.Read(buffer, SizeOf(buffer));
-      j := 0;
-      i := 0;
-      while i <= (int64(BytesRead) - 1) do
-        if (Buffer[I] = #10) or (Buffer[I] = #13) then
-        begin
-          LineEndingCount := 0;
-          if LineEndingType = sfleCrLf then
-          begin
-            Inc(LineEndingCount);
-            Inc(i);
-          end;
-          LineBuffer := Copy(buffer, j + 1, i - j - LineEndingCount);
-          Inc(i);
-          if IncompleteLine then
-          begin
-            Lines[Lines.Count - 1] := Lines[Lines.Count - 1] + LineBuffer;
-            IncompleteLine := False;
-          end
-          else
-            Lines.Add(LineBuffer);
-          j := i;
-        end
-        else
-          Inc(i);
-      if j <> i then
-      begin
-        LineBuffer := Copy(buffer, j + 1, i);
-        Lines.Add(LineBuffer);
-        IncompleteLine := True;
-      end;
-    end;
-
-    FilePos := FStream.Position;
-    SetCaretY(maxint);
-    EndUpdate;
-  finally
-    fStream.Free;
+  procedure CommitLine(const ALine: string; Completed: boolean);
+  begin
+    if IncompleteLine and (Lines.Count > 0) then
+      Lines[Lines.Count - 1] := Lines[Lines.Count - 1] + ALine
+    else
+      Lines.Add(ALine);
+    IncompleteLine := not Completed;
   end;
 
+begin
+  fStream := nil;
+  try
+    fStream := TFileStream.Create(FFileName, fmOpenRead, fmShareDenyNone);
+  except
+    on EFOpenError do
+      Exit;
+  end;
+  try
+    wSize := fStream.Size;
+    if wSize < FilePos then
+    begin
+      // File was truncated or rewritten; reload cleanly instead of duplicating content.
+      FreeAndNil(fStream);
+      LoadFromFile(FFileName);
+      ScrollBy(0, MaxInt);
+      Exit;
+    end;
+
+    BytesToRead := wSize - FilePos;
+    if (FDiskEncoding = EncodingUCS2LE) or (FDiskEncoding = EncodingUCS2BE) then
+      BytesToRead := BytesToRead - (BytesToRead mod 2);
+    if BytesToRead <= 0 then
+      Exit;
+
+    fStream.Seek(FilePos, fsFromBeginning);
+    SetLength(RawBuf, BytesToRead);
+    BytesToRead := fStream.Read(RawBuf[1], BytesToRead);
+    if BytesToRead <= 0 then
+      Exit;
+    SetLength(RawBuf, BytesToRead);
+    FilePos := fStream.Position;
+  finally
+    if Assigned(fStream) then
+      fStream.Free;
+  end;
+
+  Utf8Buf := ConvertEncodingToUTF8(RawBuf, FDiskEncoding, b);
+  Len := Length(Utf8Buf);
+  if Len = 0 then
+    Exit;
+
+  BeginUpdate(False);
+  try
+    j := 1;
+    i := 1;
+    while i <= Len do
+    begin
+      if (Utf8Buf[i] = #13) or (Utf8Buf[i] = #10) then
+      begin
+        LineBuffer := Copy(Utf8Buf, j, i - j);
+        CommitLine(LineBuffer, True);
+        if (Utf8Buf[i] = #13) and (i < Len) and (Utf8Buf[i + 1] = #10) then
+          Inc(i);
+        Inc(i);
+        j := i;
+      end
+      else
+        Inc(i);
+    end;
+    if j <= Len then
+    begin
+      LineBuffer := Copy(Utf8Buf, j, Len - j + 1);
+      CommitLine(LineBuffer, False);
+    end;
+    SetCaretY(MaxInt);
+  finally
+    EndUpdate;
+  end;
 end;
 
 
@@ -477,6 +505,7 @@ begin
     if fDiskLineEndingType = sfleSystem then
       fDiskLineEndingType := GuessLineEndType(LineEnding);
     Lines.Text := S;
+    IncompleteLine := (Length(S) > 0) and not (S[Length(S)] in [#10, #13]);
 
     fOldDiskEncoding := FDiskEncoding;
     fOldDiskLineEndingType := fDiskLineEndingType;
@@ -486,7 +515,7 @@ begin
     on e: EFOpenError do
     begin
       Error := GetLastOSError;
-      MessageDlg(RSError, Format(RSCannotSave, [fFileName, Error, SysErrorMessage(Error)]), mtError, [mbRetry, mbCancel, mbIgnore], 0);
+      MessageDlg(RSError, Format(RSCannotOpen, [fFileName, Error, SysErrorMessage(Error)]), mtError, [mbRetry, mbCancel, mbIgnore], 0);
     end
     else
       raise;
@@ -528,9 +557,10 @@ var
   Retry: boolean;
   s: rawbytestring = '';
   fStream: TFileStream;
-  b: boolean;
+  b, WasMonitoring: boolean;
   Error: integer;
 begin
+  WasMonitoring := fMonitoring;
   repeat
     Retry := False;
   try
@@ -557,7 +587,10 @@ begin
     finally
       FreeAndNil(fStream);
     end;
-    TEditorFactory(Sheet.Owner).FWatcher.AddFile(FFileName, fwsOnDemand, Self);
+    if WasMonitoring then
+      TEditorFactory(Sheet.Owner).FWatcher.AddFile(FFileName, fwsRealTime, Self)
+    else
+      TEditorFactory(Sheet.Owner).FWatcher.AddFile(FFileName, fwsOnDemand, Self);
     Result    := True;
     FUntitled := False;
     Modified  := False;
@@ -578,14 +611,16 @@ begin
 
 end;
 
-procedure TEditor.StartMonitoring;
+function TEditor.StartMonitoring: boolean;
 begin
+  Result := False;
   if Modified then
     case MessageDlg(RSMonitoring, Format(RSAskSave, [fFileName]), mtConfirmation, mbYesNoCancel, 0) of
       mrCancel:
         Exit;
       mrYes:
-        Save;
+        if not Save then
+          Exit;
       mrNo: ;
     end;
 
@@ -594,6 +629,7 @@ begin
   ReadOnly := True;
   Modified := False;
   ScrollBy(0, MaxInt);
+  Result := True;
 end;
 
 procedure TEditor.StopMonitoring;
@@ -632,47 +668,68 @@ procedure TEditorFactory.OnFileChange(Sender: TObject; FileName: TFileName; Data
 var
   ed: TEditor;
   dlgText: string;
+  EffectiveState: TFWStateChange;
 begin
   ed := TEditor(Data);
-  case State of
-    fwscModified:
-    begin
-      if ed.Monitoring then
-      begin
-        Ed.PartialReload;
-        exit;
-      end;
-      if ed.Modified then
-        dlgText := RSReloadModified
-      else
-        dlgText := RSReloadsimple;
+  if not Assigned(ed) then
+    Exit;
 
-      if MessageDlg(RSReload, Format(dlgText, [FileName]), mtConfirmation, [mbYes, mbNo], 0) = mrYes then
-      begin
-        ed.PushPos;
-        ed.LoadFromFile(FileName);
-        ed.Modified := False;
-        ed.PopPos;
-      end
-      else
-        ed.Modified := True;
-
-    end;
-    fwscDeleted:
-    begin
-      if Ed.Monitoring then
-        Ed.StopMonitoring;
-
-      if MessageDlg(RSReload, Format(RSKeepDeleted, [FileName]), mtConfirmation, [mbYes, mbNo], 0) = mrYes then
-      begin
-        ed.Modified := True;
-        FWatcher.Update(FileName);
-      end
-      else
-        CloseEditor(Ed, True);
-    end;
+  EffectiveState := State;
+  if EffectiveState = fwscRenamed then
+  begin
+    if FileExists(FileName) then
+      EffectiveState := fwscModified
+    else
+      EffectiveState := fwscDeleted;
   end;
-  FWatcher.Update(FileName);
+
+  if (EffectiveState = fwscModified) and ed.Monitoring then
+  begin
+    ed.PartialReload;
+    FWatcher.Update(FileName);
+    Exit;
+  end;
+
+  if FInFileChange then
+    Exit;
+  FInFileChange := True;
+  try
+    case EffectiveState of
+      fwscModified:
+      begin
+        if ed.Modified then
+          dlgText := RSReloadModified
+        else
+          dlgText := RSReloadsimple;
+
+        if MessageDlg(RSReload, Format(dlgText, [FileName]), mtConfirmation, [mbYes, mbNo], 0) = mrYes then
+        begin
+          ed.PushPos;
+          ed.LoadFromFile(FileName);
+          ed.Modified := False;
+          ed.PopPos;
+        end
+        else
+          ed.Modified := True;
+      end;
+      fwscDeleted:
+      begin
+        if ed.Monitoring then
+          StopMonitoring(ed);
+
+        if MessageDlg(RSReload, Format(RSKeepDeleted, [FileName]), mtConfirmation, [mbYes, mbNo], 0) = mrYes then
+          ed.Modified := True
+        else
+        begin
+          CloseEditor(ed, True);
+          Exit;
+        end;
+      end;
+    end;
+    FWatcher.Update(FileName);
+  finally
+    FInFileChange := False;
+  end;
 end;
 
 procedure TEditor.CreateDefaultGutterParts;
@@ -1029,7 +1086,7 @@ begin
     for i := 0 to PageCount - 1 do
     begin
       Sheet := TEditorTabSheet(Pages[i]);
-      if Sheet.Editor.FileName = FileName then
+      if SameFileName(Sheet.Editor.FileName, FileName) then
       begin
         ActivePageIndex := i;
         exit;
@@ -1370,8 +1427,8 @@ end;
 
 procedure TEditorFactory.StartMonitoring(Editor: TEditor);
 begin
-  editor.StartMonitoring;
-  FWatcher.ChangeStrategy(Editor.FileName, fwsRealTime);
+  if Editor.StartMonitoring then
+    FWatcher.ChangeStrategy(Editor.FileName, fwsRealTime);
 end;
 
 procedure TEditorFactory.StopMonitoring(Editor: TEditor);
@@ -1389,7 +1446,7 @@ begin
   for i := 0 to PageCount - 1 do
   begin
     Sheet := TEditorTabSheet(Pages[i]);
-    if Sheet.Editor.FileName = FileName then
+    if SameFileName(Sheet.Editor.FileName, FileName) then
     begin
       Result := i;
       Exit;
