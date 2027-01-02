@@ -45,7 +45,7 @@ uses
   SynHighlighterSml, SynHighlighterIDL, SynHighlighterCobol, SynHighlighterGWS,
   SynHighlighterAsm, SynHighlighterLua, SynHighlighterFortran,
   SynHighlighterProlog, SynHighlighterRC, SynHighlighterR,
-  SynHighlighterMD,
+  SynHighlighterMD, SynHighlighterYAML,
   // from Pinote Editor
   MySEHighlighterGO, MySEHighlighterRust,
   // mine
@@ -60,7 +60,7 @@ type
   end;
 
 const
-  HIGHLIGHTERCOUNT = 52;
+  HIGHLIGHTERCOUNT = 53;
   ARHighlighter: array [0..HIGHLIGHTERCOUNT - 1] of RHighlighter = (
   (HLClass: TMySEHighlighterGo; Filter: SYNS_FilterGO; HL: nil),
   (HLClass: TMySEHighlighterRust; Filter: SYNS_FilterRust; HL: nil),
@@ -113,7 +113,8 @@ const
   (HLClass: TSynVBScriptSyn; Filter: SYNS_FilterVBScript; HL: nil),
   (HLClass: TSynVBSyn; Filter: SYNS_FilterVisualBASIC; HL: nil),
   (HLClass: TSynVrml97Syn; Filter: SYNS_FilterVrml97; HL: nil),
-  (HLClass: TSynXMLSyn; Filter: SYNS_FilterXML; HL: nil)
+  (HLClass: TSynXMLSyn; Filter: SYNS_FilterXML; HL: nil),
+  (HLClass: TSynYAMLSyn; Filter: SYNS_FilterYAML; HL: nil)
     );
 
 
@@ -532,6 +533,9 @@ begin
   fAttributeAliases.Add('Subheading', 'Directive');
   fAttributeAliases.Add('Monospace', 'Assembler');
   fAttributeAliases.Add('Code', 'Assembler');
+  fAttributeAliases.Add('Anchor', 'Identifier');
+  fAttributeAliases.Add('Delimiter', 'Special');
+  fAttributeAliases.Add('Tag', 'Directive');
 
 end;
 
@@ -766,3 +770,4 @@ finalization
   end;
 
 end.
+
